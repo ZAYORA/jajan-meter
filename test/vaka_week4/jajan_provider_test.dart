@@ -345,4 +345,28 @@ void main() {
     // Lencana yang sudah terbuka tetap tersimpan
     expect(p.lencanaTerbuka('hemat_3'), isTrue);
   });
+
+  test('target hemat CRUD: tambah, nabung hingga tercapai, dan hapus', () async {
+    await load();
+    final id = await p.simpanTargetHemat(
+      namaTarget: 'Sepatu Baru',
+      targetNominal: 200000,
+      nominalTerkumpul: 50000,
+      tenggat: DateTime(2026, 12, 1),
+    );
+    expect(id, isNotNull);
+    await flush();
+    expect(p.daftarTargetHemat.length, 1);
+    expect(p.daftarTargetHemat.first.status, 'berjalan');
+
+    expect(await p.tambahTabunganTarget(id!, 150000), isTrue);
+    await flush();
+    expect(p.daftarTargetHemat.first.nominalTerkumpul, 200000);
+    expect(p.daftarTargetHemat.first.status, 'tercapai');
+    expect(p.daftarTargetHemat.first.tercapai, isTrue);
+
+    expect(await p.hapusTargetHemat(id), isTrue);
+    await flush();
+    expect(p.daftarTargetHemat, isEmpty);
+  });
 }

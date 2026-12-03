@@ -1,10 +1,12 @@
 import '../data/jajan_source.dart';
 import '../models/jajan.dart';
 import '../models/kategori.dart';
+import '../models/target_hemat.dart';
 import '../models/user_lencana.dart';
 import 'jajan_repository.dart';
 import 'kategori_repository.dart';
 import 'lencana_repository.dart';
+import 'target_hemat_repository.dart';
 import 'user_repository.dart';
 
 /// Satu instance per sesi akun. UID dipatok agar operasi tertunda tidak
@@ -14,11 +16,13 @@ class FirebaseJajanSource implements JajanSource {
     : _jajan = JajanRepository(uid: uid),
       _kategori = KategoriRepository(uid: uid),
       _user = UserRepository(uid: uid),
-      _lencana = LencanaRepository(uid: uid);
+      _lencana = LencanaRepository(uid: uid),
+      _target = TargetHematRepository(uid: uid);
   final JajanRepository _jajan;
   final KategoriRepository _kategori;
   final UserRepository _user;
   final LencanaRepository _lencana;
+  final TargetHematRepository _target;
 
   @override
   Stream<List<Jajan>> streamJajan() => _jajan.streamJajan();
@@ -29,6 +33,8 @@ class FirebaseJajanSource implements JajanSource {
   @override
   Stream<List<UserLencana>> streamUserLencana() =>
       _lencana.streamUserLencana();
+  @override
+  Stream<List<TargetHemat>> streamTargetHemat() => _target.streamTargetHemat();
   @override
   Future<String> tambahJajan(Jajan value) => _jajan.tambahJajan(value);
   @override
@@ -53,4 +59,12 @@ class FirebaseJajanSource implements JajanSource {
   );
   @override
   Future<void> bukaLencana(String lencanaId) => _lencana.bukaLencana(lencanaId);
+  @override
+  Future<String> tambahTargetHemat(TargetHemat value) =>
+      _target.tambahTargetHemat(value);
+  @override
+  Future<void> ubahTargetHemat(TargetHemat value) =>
+      _target.ubahTargetHemat(value);
+  @override
+  Future<void> hapusTargetHemat(String id) => _target.hapusTargetHemat(id);
 }

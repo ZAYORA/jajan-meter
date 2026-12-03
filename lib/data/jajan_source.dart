@@ -1,5 +1,6 @@
 import '../models/jajan.dart';
 import '../models/kategori.dart';
+import '../models/target_hemat.dart';
 import '../models/user_lencana.dart';
 
 /// Batas antara state UI dan repository. Implementasi produksi tetap memakai
@@ -9,6 +10,7 @@ abstract interface class JajanSource {
   Stream<List<Kategori>> streamKategori();
   Stream<Map<String, dynamic>?> streamPengguna();
   Stream<List<UserLencana>> streamUserLencana();
+  Stream<List<TargetHemat>> streamTargetHemat();
   Future<String> tambahJajan(Jajan value);
   Future<void> ubahJajan(Jajan value);
   Future<void> hapusJajan(String id);
@@ -21,4 +23,7 @@ abstract interface class JajanSource {
     required int streakTerbaik,
   });
   Future<void> bukaLencana(String lencanaId);
+  Future<String> tambahTargetHemat(TargetHemat value);
+  Future<void> ubahTargetHemat(TargetHemat value);
+  Future<void> hapusTargetHemat(String id);
 }

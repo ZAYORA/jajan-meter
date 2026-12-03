@@ -3,6 +3,7 @@ import 'dart:async';
 import '../data/jajan_source.dart';
 import '../models/jajan.dart';
 import '../models/kategori.dart';
+import '../models/target_hemat.dart';
 import '../models/user_lencana.dart';
 
 /// Hanya dipakai entrypoint demo dan tes. Tidak terhubung ke Firebase.
@@ -68,12 +69,24 @@ class DemoJajanSource implements JajanSource {
   late List<Kategori> _categories;
   late Map<String, dynamic> _profile;
   final List<UserLencana> _unlockedBadges = [];
+  late final List<TargetHemat> _targets = [
+    TargetHemat(
+      id: 'demo-target-1',
+      userId: 'demo',
+      namaTarget: 'Sepatu Olahraga',
+      targetNominal: 350000,
+      nominalTerkumpul: 120000,
+      tenggat: DateTime.now().add(const Duration(days: 21)),
+      status: 'berjalan',
+    ),
+  ];
 
   final _jajanEvents = StreamController<List<Jajan>>.broadcast();
   final _categoryEvents = StreamController<List<Kategori>>.broadcast();
   final _userEvents =
       StreamController<Map<String, dynamic>?>.broadcast();
   final _badgeEvents = StreamController<List<UserLencana>>.broadcast();
+  final _targetEvents = StreamController<List<TargetHemat>>.broadcast();
 
   int _next = 0;
 
@@ -116,6 +129,17 @@ class DemoJajanSource implements JajanSource {
           onError: controller.addError,
         );
         controller.add(List.of(_unlockedBadges));
+        controller.onCancel = sub.cancel;
+      });
+
+  @override
+  Stream<List<TargetHemat>> streamTargetHemat() =>
+      Stream.multi((controller) {
+        final sub = _targetEvents.stream.listen(
+          controller.add,
+          onError: controller.addError,
+        );
+        controller.add(List.of(_targets));
         controller.onCancel = sub.cancel;
       });
 
@@ -211,10 +235,33 @@ class DemoJajanSource implements JajanSource {
     _badgeEvents.add(List.of(_unlockedBadges));
   }
 
+  @override
+  Future<String> tambahTargetHemat(TargetHemat value) async {
+    final id = 'demo-target-${++_next}';
+    _targets.add(value.copyWith(id: id, userId: 'demo'));
+    _targetEvents.add(List.of(_targets));
+    return id;
+  }
+
+  @override
+  Future<void> ubahTargetHemat(TargetHemat value) async {
+    final i = _targets.indexWhere((t) => t.id == value.id);
+    if (i < 0) throw StateError('Target tidak ditemukan.');
+    _targets[i] = value;
+    _targetEvents.add(List.of(_targets));
+  }
+
+  @override
+  Future<void> hapusTargetHemat(String id) async {
+    _targets.removeWhere((t) => t.id == id);
+    _targetEvents.add(List.of(_targets));
+  }
+
   Future<void> dispose() async {
     await _jajanEvents.close();
     await _categoryEvents.close();
     await _userEvents.close();
     await _badgeEvents.close();
+    await _targetEvents.close();
   }
 }

@@ -4,9 +4,10 @@ import '../vaka_ui/jajan_theme.dart';
 import '../vaka_ui/widgets/wallet_mascot.dart';
 
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key, required this.onFinished});
+  const OnboardingScreen({super.key, required this.onFinished, this.onSkip});
 
   final VoidCallback onFinished;
+  final VoidCallback? onSkip;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -114,7 +115,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ],
                   ),
                   TextButton(
-                    onPressed: widget.onFinished,
+                    onPressed: widget.onSkip ?? widget.onFinished,
                     child: const Text(
                       'Lewati',
                       style: TextStyle(

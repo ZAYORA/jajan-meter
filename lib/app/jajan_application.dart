@@ -27,6 +27,8 @@ class _JajanApplicationState extends State<JajanApplication> {
   late Stream<User?> _login;
   bool _splashSelesai = false;
   bool _sudahLewatLanding = false;
+  bool _mulaiDaftarDariLanding = false;
+  bool _sudahSelesaiOnboarding = false;
   Timer? _splashTimer;
 
   @override
@@ -87,9 +89,22 @@ class _JajanApplicationState extends State<JajanApplication> {
             debugShowCheckedModeBanner: false,
             theme: _authTheme,
             home: OnboardingScreen(
+              onSkip: () {
+                if (mounted) {
+                  setState(() {
+                    _sudahLewatLanding = true;
+                    _mulaiDaftarDariLanding = false;
+                    _sudahSelesaiOnboarding = false;
+                  });
+                }
+              },
               onFinished: () {
                 if (mounted) {
-                  setState(() => _sudahLewatLanding = true);
+                  setState(() {
+                    _sudahLewatLanding = true;
+                    _mulaiDaftarDariLanding = true;
+                    _sudahSelesaiOnboarding = true;
+                  });
                 }
               },
             ),
@@ -120,7 +135,10 @@ class _JajanApplicationState extends State<JajanApplication> {
               ? const Scaffold(body: Center(child: CircularProgressIndicator()))
               : ChangeNotifierProvider<AuthProvider>.value(
                   value: _authProvider,
-                  child: const HalamanAuth(sudahLewatOnboarding: true),
+                  child: HalamanAuth(
+                    sudahLewatOnboarding: _sudahSelesaiOnboarding,
+                    initialModeDaftar: _mulaiDaftarDariLanding,
+                  ),
                 ),
         );
       },

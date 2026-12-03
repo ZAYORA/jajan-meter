@@ -5,9 +5,14 @@ import '../providers/auth_provider.dart';
 import 'onboarding_screen.dart';
 
 class HalamanAuth extends StatefulWidget {
-  const HalamanAuth({super.key, this.sudahLewatOnboarding = false});
+  const HalamanAuth({
+    super.key,
+    this.sudahLewatOnboarding = false,
+    this.initialModeDaftar = false,
+  });
 
   final bool sudahLewatOnboarding;
+  final bool initialModeDaftar;
 
   @override
   State<HalamanAuth> createState() => _HalamanAuthState();
@@ -19,7 +24,7 @@ class _HalamanAuthState extends State<HalamanAuth> {
   final _email = TextEditingController();
   final _password = TextEditingController();
 
-  bool _modeDaftar = false;
+  late bool _modeDaftar = widget.initialModeDaftar;
   bool _lihatPassword = false;
   late bool _sudahLewatOnboarding = widget.sudahLewatOnboarding;
 

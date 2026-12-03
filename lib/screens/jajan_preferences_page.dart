@@ -149,16 +149,16 @@ class _BudgetEditorState extends State<_BudgetEditor> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: JajanPalette.primarySoft,
+                color: JajanColors.paleBlue,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: JajanPalette.primary.withValues(alpha: 0.25),
+                  color: JajanColors.blue.withValues(alpha: 0.25),
                 ),
               ),
               child: Text(
                 'Jatah bulan ini sudah diatur. Kamu bisa mengubahnya lagi pada ${formatTanggal(tglBerikutnya)}.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: JajanPalette.primaryDark,
+                  color: JajanColors.lightText,
                   fontWeight: FontWeight.w600,
                 ),
               ),

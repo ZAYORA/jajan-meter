@@ -104,7 +104,7 @@ class UserRepository {
 
     return _dataSource.updateUser(_uid, {
       'jatah_harian': nilai,
-      'jatah_harian_diubah_pada': FieldValue.serverTimestamp(),
+      'jatah_harian_diubah_pada': Timestamp.now(),
     });
   }
 

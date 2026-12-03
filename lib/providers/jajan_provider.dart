@@ -578,8 +578,11 @@ class JajanProvider extends ChangeNotifier {
       }) ??
       false;
 
+  DateTime? _jatahDiubahLokal;
+
   DateTime? get tanggalUbahJatahTerakhir =>
-      parseFirestoreDate(_profil['jatah_harian_diubah_pada']);
+      parseFirestoreDate(_profil['jatah_harian_diubah_pada']) ??
+      _jatahDiubahLokal;
 
   bool get bolehUbahJatahHarian {
     if (jatahHarian <= 0) return true;
@@ -606,10 +609,13 @@ class JajanProvider extends ChangeNotifier {
           throw const FormatException('Jatah harus berupa rupiah yang valid.');
         }
         await _source.setJatahHarian(nilai);
+        if (nilai > 0) {
+          _jatahDiubahLokal = _hariIni;
+        }
         _profil = {
           ..._profil,
           'jatah_harian': nilai,
-          'jatah_harian_diubah_pada': _hariIni,
+          if (nilai > 0) 'jatah_harian_diubah_pada': _hariIni,
         };
         notifyListeners();
         return true;

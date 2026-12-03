@@ -71,4 +71,58 @@ void main() {
       expect(JajanCalculator.isPeringatanAktif(17000, jatahHarian), false);
     });
   });
+
+  group('Pengujian Streak JajanCalculator', () {
+    test('Streak menyala berurutan jika pengeluaran <= jatah harian', () {
+      final hasil = JajanCalculator.hitungStreak(
+        totalPerTanggal: {
+          '2026-11-01': 30000,
+          '2026-11-02': 50000,
+          '2026-11-03': 20000,
+        },
+        jatahHarian: 50000,
+        hariIni: DateTime(2026, 11, 3),
+      );
+
+      expect(hasil.currentStreak, 3);
+      expect(hasil.bestStreak, 3);
+      expect(hasil.streakMenyala, isTrue);
+      expect(hasil.hariIniAman, isTrue);
+    });
+
+    test('Streak mati (0) ketika hari ini melebihi jatah harian', () {
+      final hasil = JajanCalculator.hitungStreak(
+        totalPerTanggal: {
+          '2026-11-01': 30000,
+          '2026-11-02': 40000,
+          '2026-11-03': 75000,
+        },
+        jatahHarian: 50000,
+        hariIni: DateTime(2026, 11, 3),
+      );
+
+      expect(hasil.currentStreak, 0);
+      expect(hasil.bestStreak, 2);
+      expect(hasil.streakMenyala, isFalse);
+      expect(hasil.hariIniAman, isFalse);
+    });
+
+    test('Streak yang mati kembali ke 1 lagi saat hari berikutnya memenuhi syarat', () {
+      final hasil = JajanCalculator.hitungStreak(
+        totalPerTanggal: {
+          '2026-11-01': 30000,
+          '2026-11-02': 40000,
+          '2026-11-03': 75000, // Mati di hari ke-3
+          '2026-11-04': 25000, // Memenuhi syarat lagi di hari ke-4
+        },
+        jatahHarian: 50000,
+        hariIni: DateTime(2026, 11, 4),
+      );
+
+      expect(hasil.currentStreak, 1);
+      expect(hasil.bestStreak, 2);
+      expect(hasil.streakMenyala, isTrue);
+      expect(hasil.hariIniAman, isTrue);
+    });
+  });
 }

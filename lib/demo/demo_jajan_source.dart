@@ -3,6 +3,7 @@ import 'dart:async';
 import '../data/jajan_source.dart';
 import '../models/jajan.dart';
 import '../models/kategori.dart';
+import '../models/user_lencana.dart';
 
 /// Hanya dipakai entrypoint demo dan tes. Tidak terhubung ke Firebase.
 class DemoJajanSource implements JajanSource {
@@ -66,11 +67,13 @@ class DemoJajanSource implements JajanSource {
   late List<Jajan> _items;
   late List<Kategori> _categories;
   late Map<String, dynamic> _profile;
+  final List<UserLencana> _unlockedBadges = [];
 
   final _jajanEvents = StreamController<List<Jajan>>.broadcast();
   final _categoryEvents = StreamController<List<Kategori>>.broadcast();
   final _userEvents =
       StreamController<Map<String, dynamic>?>.broadcast();
+  final _badgeEvents = StreamController<List<UserLencana>>.broadcast();
 
   int _next = 0;
 
@@ -102,6 +105,17 @@ class DemoJajanSource implements JajanSource {
           onError: controller.addError,
         );
         controller.add(Map.of(_profile));
+        controller.onCancel = sub.cancel;
+      });
+
+  @override
+  Stream<List<UserLencana>> streamUserLencana() =>
+      Stream.multi((controller) {
+        final sub = _badgeEvents.stream.listen(
+          controller.add,
+          onError: controller.addError,
+        );
+        controller.add(List.of(_unlockedBadges));
         controller.onCancel = sub.cancel;
       });
 
@@ -173,9 +187,34 @@ class DemoJajanSource implements JajanSource {
     _userEvents.add(Map.of(_profile));
   }
 
+  @override
+  Future<void> simpanStreak({
+    required int streakSekarang,
+    required int streakTerbaik,
+  }) async {
+    _profile['streak_sekarang'] = streakSekarang;
+    _profile['streak_terbaik'] = streakTerbaik;
+    _userEvents.add(Map.of(_profile));
+  }
+
+  @override
+  Future<void> bukaLencana(String lencanaId) async {
+    if (_unlockedBadges.any((b) => b.lencanaId == lencanaId)) return;
+    _unlockedBadges.add(
+      UserLencana(
+        id: lencanaId,
+        userId: 'demo',
+        lencanaId: lencanaId,
+        diperolehPada: DateTime.now(),
+      ),
+    );
+    _badgeEvents.add(List.of(_unlockedBadges));
+  }
+
   Future<void> dispose() async {
     await _jajanEvents.close();
     await _categoryEvents.close();
     await _userEvents.close();
+    await _badgeEvents.close();
   }
 }

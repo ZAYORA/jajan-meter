@@ -1,8 +1,10 @@
 import '../data/jajan_source.dart';
 import '../models/jajan.dart';
 import '../models/kategori.dart';
+import '../models/user_lencana.dart';
 import 'jajan_repository.dart';
 import 'kategori_repository.dart';
+import 'lencana_repository.dart';
 import 'user_repository.dart';
 
 /// Satu instance per sesi akun. UID dipatok agar operasi tertunda tidak
@@ -11,10 +13,12 @@ class FirebaseJajanSource implements JajanSource {
   FirebaseJajanSource(String uid)
     : _jajan = JajanRepository(uid: uid),
       _kategori = KategoriRepository(uid: uid),
-      _user = UserRepository(uid: uid);
+      _user = UserRepository(uid: uid),
+      _lencana = LencanaRepository(uid: uid);
   final JajanRepository _jajan;
   final KategoriRepository _kategori;
   final UserRepository _user;
+  final LencanaRepository _lencana;
 
   @override
   Stream<List<Jajan>> streamJajan() => _jajan.streamJajan();
@@ -22,6 +26,9 @@ class FirebaseJajanSource implements JajanSource {
   Stream<List<Kategori>> streamKategori() => _kategori.streamKategori();
   @override
   Stream<Map<String, dynamic>?> streamPengguna() => _user.streamPenggunaMap();
+  @override
+  Stream<List<UserLencana>> streamUserLencana() =>
+      _lencana.streamUserLencana();
   @override
   Future<String> tambahJajan(Jajan value) => _jajan.tambahJajan(value);
   @override
@@ -36,4 +43,14 @@ class FirebaseJajanSource implements JajanSource {
   Future<void> setNamaPanggilan(String nama) => _user.setNamaPanggilan(nama);
   @override
   Future<void> setTema(String tema) => _user.setTema(tema);
+  @override
+  Future<void> simpanStreak({
+    required int streakSekarang,
+    required int streakTerbaik,
+  }) => _user.simpanStreak(
+    streakSekarang: streakSekarang,
+    streakTerbaik: streakTerbaik,
+  );
+  @override
+  Future<void> bukaLencana(String lencanaId) => _lencana.bukaLencana(lencanaId);
 }

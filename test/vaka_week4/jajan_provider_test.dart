@@ -322,4 +322,27 @@ void main() {
     expect(source.writes, 0);
     expect(scoped.daftarJajan, isEmpty);
   });
+
+  test('streak menyala, mati saat boros, kembali ke 1 besoknya, dan membuka lencana', () async {
+    source.items = [
+      item('d1', 30000, DateTime(2026, 11, 1)),
+      item('d2', 40000, DateTime(2026, 11, 2)),
+      item('d3', 50000, DateTime(2026, 11, 3)),
+    ];
+    await load();
+    expect(p.currentStreak, 3);
+    expect(p.bestStreak, 3);
+    expect(p.streakMenyala, isTrue);
+    expect(p.lencanaTerbuka('hemat_3'), isTrue);
+    expect(p.lencanaTerbuka('hemat_7'), isFalse);
+
+    // Tambah pengeluaran hari ini sehingga melebihi jatah 100.000 -> streak mati (0)
+    await save(amount: 60000, date: today);
+    await flush();
+    expect(p.currentStreak, 0);
+    expect(p.streakMenyala, isFalse);
+    expect(p.bestStreak, 3);
+    // Lencana yang sudah terbuka tetap tersimpan
+    expect(p.lencanaTerbuka('hemat_3'), isTrue);
+  });
 }

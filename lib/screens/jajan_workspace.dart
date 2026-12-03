@@ -11,6 +11,7 @@ import 'jajan_history_page.dart';
 import 'jajan_home_page.dart';
 import 'jajan_preferences_page.dart';
 import 'jajan_shared.dart';
+import 'jajan_streak_page.dart';
 import 'profile_page.dart';
 
 /// Host navigasi sementara sebelum Agnie memasang GoRouter.
@@ -107,6 +108,7 @@ class _JajanWorkspaceState extends State<JajanWorkspace> {
         onProfile: () => _select(6),
       ),
       1 => JajanHistoryPage(onDetail: _detail),
+      3 => JajanStreakPage(onTarget: () => _select(4)),
       6 => ProfilePage(
         onTarget: () => _select(4),
         onSignOut: widget.onSignOut,
@@ -120,12 +122,8 @@ class _JajanWorkspaceState extends State<JajanWorkspace> {
       _ => JajanPage(
         title: jajanDestinations[_index].label,
         child: EmptyJajan(
-          title: _index == 2
-              ? 'Statistik sedang disiapkan'
-              : 'Streak & Lencana sedang disiapkan',
-          message: _index == 2
-              ? 'Sementara itu, lihat pengeluaranmu di Riwayat.'
-              : 'Kamu tetap bisa mencatat jajan dan menjaga jatah harianmu.',
+          title: 'Statistik sedang disiapkan',
+          message: 'Sementara itu, lihat pengeluaranmu di Riwayat.',
           action: () => _select(1),
           actionLabel: 'Lihat riwayat',
         ),

@@ -11,6 +11,7 @@ import '../screens/jajan_history_page.dart';
 import '../screens/jajan_home_page.dart';
 import '../screens/jajan_preferences_page.dart';
 import '../screens/jajan_shared.dart';
+import '../screens/jajan_statistics_page.dart';
 import '../screens/jajan_streak_page.dart';
 import '../screens/profile_page.dart';
 
@@ -125,6 +126,7 @@ class _JajanWorkspaceState extends State<JajanWorkspace> {
           onProfile: () => _select(6),
         ),
         1 => JajanHistoryPage(onDetail: _detail),
+        2 => JajanStatisticsPage(onHistory: () => _select(1)),
         3 => JajanStreakPage(onTarget: () => _select(4)),
         6 => ProfilePage(
           onTarget: () => _select(4),

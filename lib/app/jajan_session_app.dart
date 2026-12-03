@@ -30,6 +30,11 @@ class JajanSessionApp extends StatefulWidget {
 
 class _JajanSessionAppState extends State<JajanSessionApp>
     with WidgetsBindingObserver {
+  static final ThemeData _lightTheme = buildJajanTheme();
+  static final ThemeData _darkTheme = buildJajanTheme(
+    brightness: Brightness.dark,
+  );
+
   late final JajanProvider _provider;
   @override
   void initState() {
@@ -58,14 +63,16 @@ class _JajanSessionAppState extends State<JajanSessionApp>
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider.value(
     value: _provider,
-    child: Consumer<JajanProvider>(
-      builder: (context, p, _) => MaterialApp(
+    child: Selector<JajanProvider, ThemeMode>(
+      selector: (_, p) => p.themeMode,
+      child: JajanWorkspace(onSignOut: widget.onSignOut, demo: widget.demo),
+      builder: (context, themeMode, home) => MaterialApp(
         title: widget.demo ? 'Jajan Meter — Demo transaksi' : 'Jajan Meter',
         debugShowCheckedModeBanner: false,
-        theme: buildJajanTheme(),
-        darkTheme: buildJajanTheme(brightness: Brightness.dark),
-        themeMode: p.themeMode,
-        home: JajanWorkspace(onSignOut: widget.onSignOut, demo: widget.demo),
+        theme: _lightTheme,
+        darkTheme: _darkTheme,
+        themeMode: themeMode,
+        home: home,
       ),
     ),
   );

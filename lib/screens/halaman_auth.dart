@@ -5,7 +5,9 @@ import '../providers/auth_provider.dart';
 import 'onboarding_screen.dart';
 
 class HalamanAuth extends StatefulWidget {
-  const HalamanAuth({super.key});
+  const HalamanAuth({super.key, this.sudahLewatOnboarding = false});
+
+  final bool sudahLewatOnboarding;
 
   @override
   State<HalamanAuth> createState() => _HalamanAuthState();
@@ -19,7 +21,7 @@ class _HalamanAuthState extends State<HalamanAuth> {
 
   bool _modeDaftar = false;
   bool _lihatPassword = false;
-  bool _sudahLewatOnboarding = false;
+  late bool _sudahLewatOnboarding = widget.sudahLewatOnboarding;
 
   static const Color _biru = Color(0xFF1D5EF5);
   static const Color _navy = Color(0xFF162436);

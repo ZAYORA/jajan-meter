@@ -606,6 +606,12 @@ class JajanProvider extends ChangeNotifier {
           throw const FormatException('Jatah harus berupa rupiah yang valid.');
         }
         await _source.setJatahHarian(nilai);
+        _profil = {
+          ..._profil,
+          'jatah_harian': nilai,
+          'jatah_harian_diubah_pada': _hariIni,
+        };
+        notifyListeners();
         return true;
       }) ??
       false;

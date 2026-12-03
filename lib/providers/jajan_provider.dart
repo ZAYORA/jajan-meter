@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../data/jajan_source.dart';
 import '../models/jajan.dart';
 import '../models/kategori.dart';
+import '../models/lencana.dart';
+import '../models/user_lencana.dart';
 import '../utils/calculator.dart';
 import 'jajan_category.dart';
 
@@ -50,8 +52,12 @@ class JajanProvider extends ChangeNotifier {
   final _errors = <String, String>{};
   List<Jajan> _items = [];
   List<Kategori> _kategori = [];
+  List<UserLencana> _userLencana = [];
   Map<String, dynamic> _profil = {};
   final Map<String, Kategori> _createdCategories = {};
+  final Set<String> _unlockRequested = {};
+  int? _lastSyncedStreak;
+  int? _lastSyncedBest;
   Timer? _timer;
   bool _disposed = false;
   bool _busy = false;
@@ -142,6 +148,56 @@ class JajanProvider extends ChangeNotifier {
   String get statusTarget => hasBudget
       ? JajanCalculator.getStatusTarget(totalHariIni, jatahHarian)
       : 'Belum diatur';
+
+  Map<String, int> get _totalPerTanggal {
+    final map = <String, int>{};
+    for (final j in _items) {
+      final k = kunciHari(j.tanggal);
+      map[k] = (map[k] ?? 0) + j.nominal;
+    }
+    return map;
+  }
+
+  int get _savedBestStreak {
+    final raw = _profil['streak_terbaik'];
+    return raw is num && raw.isFinite && raw > 0 ? raw.toInt() : 0;
+  }
+
+  HasilStreak get hasilStreak => JajanCalculator.hitungStreak(
+    totalPerTanggal: _totalPerTanggal,
+    jatahHarian: jatahHarian,
+    hariIni: _hariIni,
+    tanggalAkunDibuat: parseFirestoreDate(_profil['dibuat_pada']),
+    bestStreakTersimpan: _savedBestStreak,
+  );
+
+  int get currentStreak => hasilStreak.currentStreak;
+  int get bestStreak => hasilStreak.bestStreak;
+  bool get streakMenyala => hasilStreak.streakMenyala;
+  bool get hariIniAman => hasilStreak.hariIniAman;
+  List<Lencana> get daftarLencana => daftarLencanaDefault;
+  List<UserLencana> get userLencana => List.unmodifiable(_userLencana);
+
+  bool lencanaTerbuka(String lencanaId) =>
+      _userLencana.any((b) => b.lencanaId == lencanaId) ||
+      bestStreak >=
+          (daftarLencanaDefault
+                  .where((l) => l.id == lencanaId)
+                  .firstOrNull
+                  ?.syarat ??
+              999999);
+
+  DateTime? tanggalLencanaDiperoleh(String lencanaId) => _userLencana
+      .where((b) => b.lencanaId == lencanaId)
+      .firstOrNull
+      ?.diperolehPada;
+
+  Lencana? get lencanaBerikutnya {
+    for (final l in daftarLencanaDefault) {
+      if (!lencanaTerbuka(l.id)) return l;
+    }
+    return null;
+  }
 
   PeriodeJajan get periode => _periode;
   DateTime get tanggalFilter => _tanggalFilter;
@@ -261,6 +317,7 @@ class JajanProvider extends ChangeNotifier {
     if (today == _hariIni || _disposed) return;
     _hariIni = today;
     if (_ikutiHariIni) _tanggalFilter = today;
+    _sinkronkanStreakDanLencana();
     _notify();
   }
 
@@ -315,6 +372,7 @@ class JajanProvider extends ChangeNotifier {
           final date = b.tanggal.compareTo(a.tanggal);
           return date == 0 ? a.id.compareTo(b.id) : date;
         });
+      _sinkronkanStreakDanLencana();
     });
 
     listen(
@@ -323,11 +381,51 @@ class JajanProvider extends ChangeNotifier {
       (data) => _kategori = List.of(data),
     );
 
-    listen(
-      'profil',
-      _source.streamPengguna,
-      (data) => _profil = Map.of(data ?? {}),
-    );
+    listen('profil', _source.streamPengguna, (data) {
+      _profil = Map.of(data ?? {});
+      _sinkronkanStreakDanLencana();
+    });
+
+    try {
+      _subscriptions.add(
+        _source.streamUserLencana().listen((data) {
+          if (_disposed || generation != _generation) return;
+          _userLencana = List.of(data);
+          _notify();
+        }, onError: (_) {}),
+      );
+    } catch (_) {}
+  }
+
+  void _sinkronkanStreakDanLencana() {
+    if (_disposed || !hasData || !hasProfile || !hasBudget) return;
+
+    final hasil = hasilStreak;
+    final profilStreak = (_profil['streak_sekarang'] as num?)?.toInt();
+    final profilBest = (_profil['streak_terbaik'] as num?)?.toInt();
+
+    if ((profilStreak != hasil.currentStreak ||
+            profilBest != hasil.bestStreak) &&
+        (_lastSyncedStreak != hasil.currentStreak ||
+            _lastSyncedBest != hasil.bestStreak)) {
+      _lastSyncedStreak = hasil.currentStreak;
+      _lastSyncedBest = hasil.bestStreak;
+      _source
+          .simpanStreak(
+            streakSekarang: hasil.currentStreak,
+            streakTerbaik: hasil.bestStreak,
+          )
+          .ignore();
+    }
+
+    for (final lencana in daftarLencanaDefault) {
+      final sudahDiStream = _userLencana.any((b) => b.lencanaId == lencana.id);
+      if (!sudahDiStream &&
+          hasil.bestStreak >= lencana.syarat &&
+          _unlockRequested.add(lencana.id)) {
+        _source.bukaLencana(lencana.id).ignore();
+      }
+    }
   }
 
   Future<void> cobaLagi() => mulai();
@@ -515,8 +613,10 @@ class JajanProvider extends ChangeNotifier {
     _subscriptions.clear();
     _items = [];
     _kategori = [];
+    _userLencana = [];
     _profil = {};
     _createdCategories.clear();
+    _unlockRequested.clear();
     super.dispose();
   }
 }

@@ -90,4 +90,110 @@ class JajanCalculator {
       'alasanTerbanyak': alasanTerbanyak,
     };
   }
+
+  /// 7. Menghitung Streak Konsistensi Hemat Harian.
+  ///
+  /// Aturan:
+  /// - Jatah harian harus > 0 agar streak aktif.
+  /// - Setiap hari dari `tanggalMulai` sampai `hariIni` dihitung berhasil jika
+  ///   total pengeluaran hari tersebut <= `jatahHarian`.
+  /// - Jika pada suatu hari pengeluaran > `jatahHarian`, streak mati (menjadi 0).
+  /// - Jika keesokan harinya total pengeluaran <= `jatahHarian`, streak menyala
+  ///   kembali mulai dari 1.
+  static HasilStreak hitungStreak({
+    required Map<String, int> totalPerTanggal,
+    required int jatahHarian,
+    required DateTime hariIni,
+    DateTime? tanggalAkunDibuat,
+    int bestStreakTersimpan = 0,
+  }) {
+    final today = DateTime(hariIni.year, hariIni.month, hariIni.day);
+    final keyToday = _kunciTanggal(today);
+    final totalHariIni = totalPerTanggal[keyToday] ?? 0;
+
+    if (jatahHarian <= 0) {
+      return HasilStreak(
+        currentStreak: 0,
+        bestStreak: bestStreakTersimpan,
+        streakMenyala: false,
+        hariIniAman: false,
+      );
+    }
+
+    DateTime start = today;
+    if (tanggalAkunDibuat != null) {
+      final created = DateTime(
+        tanggalAkunDibuat.year,
+        tanggalAkunDibuat.month,
+        tanggalAkunDibuat.day,
+      );
+      if (created.isBefore(start)) start = created;
+    }
+
+    for (final key in totalPerTanggal.keys) {
+      final parsed = _parseKunciTanggal(key);
+      if (parsed != null && parsed.isBefore(start)) {
+        start = parsed;
+      }
+    }
+
+    // Batasi rentang maksimal agar tetap ringan pada data historis ekstrem.
+    final earliestAllowed = DateTime(today.year - 10, today.month, today.day);
+    if (start.isBefore(earliestAllowed)) {
+      start = earliestAllowed;
+    }
+
+    var running = 0;
+    var best = bestStreakTersimpan;
+
+    for (
+      var d = start;
+      !d.isAfter(today);
+      d = DateTime(d.year, d.month, d.day + 1)
+    ) {
+      final total = totalPerTanggal[_kunciTanggal(d)] ?? 0;
+      if (total <= jatahHarian) {
+        running++;
+        if (running > best) best = running;
+      } else {
+        running = 0;
+      }
+    }
+
+    return HasilStreak(
+      currentStreak: running,
+      bestStreak: best,
+      streakMenyala: running > 0,
+      hariIniAman: totalHariIni <= jatahHarian,
+    );
+  }
+
+  static String _kunciTanggal(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  static DateTime? _parseKunciTanggal(String key) {
+    final parts = key.split('-');
+    if (parts.length != 3) return null;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    return DateTime(y, m, d);
+  }
+}
+
+class HasilStreak {
+  const HasilStreak({
+    required this.currentStreak,
+    required this.bestStreak,
+    required this.streakMenyala,
+    required this.hariIniAman,
+  });
+
+  final int currentStreak;
+  final int bestStreak;
+  final bool streakMenyala;
+  final bool hariIniAman;
 }

@@ -128,6 +128,18 @@ class UserRepository {
     });
   }
 
+  /// Menyimpan data streak saat ini dan rekor terbaik ke Firestore.
+  Future<void> simpanStreak({
+    required int streakSekarang,
+    required int streakTerbaik,
+  }) {
+    return _dataSource.updateUser(_uid, {
+      'streak_sekarang': streakSekarang < 0 ? 0 : streakSekarang,
+      'streak_terbaik': streakTerbaik < 0 ? 0 : streakTerbaik,
+      'streak_diperbarui_pada': FieldValue.serverTimestamp(),
+    });
+  }
+
   /// Menandai onboarding telah selesai.
   Future<void> selesaikanOnboarding() {
     return _dataSource.updateUser(_uid, {

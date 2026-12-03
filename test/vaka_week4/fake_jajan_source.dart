@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:jajan_meter/data/jajan_source.dart';
 import 'package:jajan_meter/models/jajan.dart';
 import 'package:jajan_meter/models/kategori.dart';
+import 'package:jajan_meter/models/user_lencana.dart';
 
 class FakeJajanSource implements JajanSource {
   List<Jajan> items = [];
@@ -123,6 +124,16 @@ class FakeJajanSource implements JajanSource {
     emitProfile();
   }
 
+  List<UserLencana> badges = [];
+  final badgeEvents = StreamController<List<UserLencana>>.broadcast();
+
+  @override
+  Stream<List<UserLencana>> streamUserLencana() => Stream.multi((sink) {
+    final sub = badgeEvents.stream.listen(sink.add, onError: sink.addError);
+    sink.add(List.of(badges));
+    sink.onCancel = sub.cancel;
+  });
+
   @override
   Future<void> setTema(String tema) async {
     await _check();
@@ -130,9 +141,33 @@ class FakeJajanSource implements JajanSource {
     emitProfile();
   }
 
+  @override
+  Future<void> simpanStreak({
+    required int streakSekarang,
+    required int streakTerbaik,
+  }) async {
+    profile['streak_sekarang'] = streakSekarang;
+    profile['streak_terbaik'] = streakTerbaik;
+  }
+
+  @override
+  Future<void> bukaLencana(String lencanaId) async {
+    if (badges.any((b) => b.lencanaId == lencanaId)) return;
+    badges.add(
+      UserLencana(
+        id: lencanaId,
+        userId: 'test',
+        lencanaId: lencanaId,
+        diperolehPada: DateTime.now(),
+      ),
+    );
+    badgeEvents.add(List.of(badges));
+  }
+
   Future<void> dispose() async {
     await jajanEvents.close();
     await categoryEvents.close();
     await userEvents.close();
+    await badgeEvents.close();
   }
 }

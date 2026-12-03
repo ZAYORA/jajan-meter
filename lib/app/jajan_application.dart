@@ -16,14 +16,23 @@ class JajanApplication extends StatefulWidget {
 }
 
 class _JajanApplicationState extends State<JajanApplication> {
+  static final ThemeData _authTheme = buildJajanTheme();
+
   final _auth = AuthService();
   late final _authProvider = AuthProvider(authService: _auth);
   late Stream<User?> _login;
   @override
   void initState() {
     super.initState();
-    _login = _auth.statusLogin;
+    _login = _buatStreamLogin();
   }
+
+  Stream<User?> _buatStreamLogin() => _auth.statusLogin.map((user) {
+    if (user != null) {
+      _auth.pastikanDokumenSesi();
+    }
+    return user;
+  });
 
   @override
   void dispose() {
@@ -34,12 +43,11 @@ class _JajanApplicationState extends State<JajanApplication> {
   @override
   Widget build(BuildContext context) => StreamBuilder<User?>(
     stream: _login,
+    initialData: _auth.penggunaSaatIni,
     builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.active &&
-          !snapshot.hasError &&
-          snapshot.data != null) {
-        final uid = snapshot.data!.uid;
-        _auth.pastikanDokumenSesi();
+      final user = snapshot.data;
+      if (!snapshot.hasError && user != null) {
+        final uid = user.uid;
         return JajanSessionApp(
           key: ValueKey(uid),
           source: FirebaseJajanSource(uid),
@@ -50,7 +58,7 @@ class _JajanApplicationState extends State<JajanApplication> {
         key: const ValueKey('auth_app'),
         title: 'Jajan Meter',
         debugShowCheckedModeBanner: false,
-        theme: buildJajanTheme(),
+        theme: _authTheme,
         home: snapshot.hasError
             ? Scaffold(
                 body: Center(
@@ -60,7 +68,7 @@ class _JajanApplicationState extends State<JajanApplication> {
                       const Text('Belum berhasil memeriksa sesi akun.'),
                       TextButton(
                         onPressed: () =>
-                            setState(() => _login = _auth.statusLogin),
+                            setState(() => _login = _buatStreamLogin()),
                         child: const Text('Coba lagi'),
                       ),
                     ],

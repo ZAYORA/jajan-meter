@@ -1,4 +1,3 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -105,6 +104,7 @@ class UserRepository {
 
     return _dataSource.updateUser(_uid, {
       'jatah_harian': nilai,
+      'jatah_harian_diubah_pada': FieldValue.serverTimestamp(),
     });
   }
 
@@ -123,9 +123,7 @@ class UserRepository {
       throw ArgumentError('Tema tidak valid.');
     }
 
-    return _dataSource.updateUser(_uid, {
-      'tema': tema,
-    });
+    return _dataSource.updateUser(_uid, {'tema': tema});
   }
 
   /// Menyimpan data streak saat ini dan rekor terbaik ke Firestore.
@@ -149,8 +147,6 @@ class UserRepository {
 
   /// Menandai onboarding telah selesai.
   Future<void> selesaikanOnboarding() {
-    return _dataSource.updateUser(_uid, {
-      'onboarding_selesai': true,
-    });
+    return _dataSource.updateUser(_uid, {'onboarding_selesai': true});
   }
 }

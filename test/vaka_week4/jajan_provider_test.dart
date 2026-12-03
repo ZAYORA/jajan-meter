@@ -346,27 +346,61 @@ void main() {
     expect(p.lencanaTerbuka('hemat_3'), isTrue);
   });
 
-  test('target hemat CRUD: tambah, nabung hingga tercapai, dan hapus', () async {
+  test(
+    'target hemat CRUD: tambah, nabung hingga tercapai, dan hapus',
+    () async {
+      await load();
+      final id = await p.simpanTargetHemat(
+        namaTarget: 'Sepatu Baru',
+        targetNominal: 200000,
+        nominalTerkumpul: 50000,
+        tenggat: DateTime(2026, 12, 1),
+      );
+      expect(id, isNotNull);
+      await flush();
+      expect(p.daftarTargetHemat.length, 1);
+      expect(p.daftarTargetHemat.first.status, 'berjalan');
+
+      expect(await p.tambahTabunganTarget(id!, 150000), isTrue);
+      await flush();
+      expect(p.daftarTargetHemat.first.nominalTerkumpul, 200000);
+      expect(p.daftarTargetHemat.first.status, 'tercapai');
+      expect(p.daftarTargetHemat.first.tercapai, isTrue);
+
+      expect(await p.hapusTargetHemat(id), isTrue);
+      await flush();
+      expect(p.daftarTargetHemat, isEmpty);
+    },
+  );
+
+  test('jatah harian hanya dapat diubah sebulan sekali', () async {
     await load();
-    final id = await p.simpanTargetHemat(
-      namaTarget: 'Sepatu Baru',
-      targetNominal: 200000,
-      nominalTerkumpul: 50000,
-      tenggat: DateTime(2026, 12, 1),
+    expect(p.bolehUbahJatahHarian, isTrue);
+
+    expect(await p.setJatahHarian(100000), isTrue);
+    await flush();
+    expect(p.jatahHarian, 100000);
+    expect(p.bolehUbahJatahHarian, isFalse);
+    expect(
+      p.tanggalBisaUbahJatahBerikutnya,
+      DateTime(today.year, today.month + 1, 1),
     );
-    expect(id, isNotNull);
-    await flush();
-    expect(p.daftarTargetHemat.length, 1);
-    expect(p.daftarTargetHemat.first.status, 'berjalan');
 
-    expect(await p.tambahTabunganTarget(id!, 150000), isTrue);
-    await flush();
-    expect(p.daftarTargetHemat.first.nominalTerkumpul, 200000);
-    expect(p.daftarTargetHemat.first.status, 'tercapai');
-    expect(p.daftarTargetHemat.first.tercapai, isTrue);
+    expect(await p.setJatahHarian(150000), isFalse);
+    expect(p.jatahHarian, 100000);
+    expect(p.actionError, contains('sebulan sekali'));
 
-    expect(await p.hapusTargetHemat(id), isTrue);
+    // Jika perubahan terakhir terjadi di bulan sebelumnya, boleh diubah lagi
+    source.profile['jatah_harian_diubah_pada'] = DateTime(
+      today.year,
+      today.month - 1,
+      15,
+    );
+    source.emitProfile();
     await flush();
-    expect(p.daftarTargetHemat, isEmpty);
+    expect(p.bolehUbahJatahHarian, isTrue);
+    expect(await p.setJatahHarian(150000), isTrue);
+    await flush();
+    expect(p.jatahHarian, 150000);
   });
 }

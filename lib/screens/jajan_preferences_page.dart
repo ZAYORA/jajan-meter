@@ -133,6 +133,8 @@ class _BudgetEditorState extends State<_BudgetEditor> {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<JajanProvider>();
+    final bolehUbah = p.bolehUbahJatahHarian;
+    final tglBerikutnya = p.tanggalBisaUbahJatahBerikutnya;
     return JajanSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -140,13 +142,33 @@ class _BudgetEditorState extends State<_BudgetEditor> {
           Text('Jatah harian', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           const Text(
-            'Jatah berlaku untuk perhitungan hari ini. Nilai 0 berarti belum diatur.',
+            'Jatah berlaku untuk perhitungan hari ini. Nilai 0 berarti belum diatur. Jatah hanya dapat diubah sebulan sekali.',
           ),
+          if (!bolehUbah && tglBerikutnya != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: JajanPalette.primarySoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: JajanPalette.primary.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Text(
+                'Jatah bulan ini sudah diatur. Kamu bisa mengubahnya lagi pada ${formatTanggal(tglBerikutnya)}.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: JajanPalette.primaryDark,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           TextField(
             key: const ValueKey('budget_input'),
             controller: _controller,
-            enabled: !p.isSaving,
+            enabled: !p.isSaving && bolehUbah,
             keyboardType: TextInputType.number,
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
@@ -160,23 +182,25 @@ class _BudgetEditorState extends State<_BudgetEditor> {
           const SizedBox(height: 16),
           JmButton(
             key: const ValueKey('save_budget'),
-            label: 'Simpan jatah',
+            label: bolehUbah ? 'Simpan jatah' : 'Terkunci sampai bulan depan',
             isLoading: p.isSaving,
-            onPressed: () async {
-              final value = int.tryParse(_controller.text);
-              if (value == null) {
-                setState(() => _message = 'Isi jatah dalam rupiah.');
-                return;
-              }
-              final ok = await p.setJatahHarian(value);
-              if (mounted) {
-                setState(
-                  () => _message = ok
-                      ? 'Jatah berhasil disimpan.'
-                      : p.actionError,
-                );
-              }
-            },
+            onPressed: bolehUbah
+                ? () async {
+                    final value = int.tryParse(_controller.text);
+                    if (value == null) {
+                      setState(() => _message = 'Isi jatah dalam rupiah.');
+                      return;
+                    }
+                    final ok = await p.setJatahHarian(value);
+                    if (mounted) {
+                      setState(
+                        () => _message = ok
+                            ? 'Jatah berhasil disimpan.'
+                            : p.actionError,
+                      );
+                    }
+                  }
+                : null,
           ),
           if (_message != null)
             Padding(
@@ -446,8 +470,7 @@ class _TargetHematSection extends StatelessWidget {
         if (targets.isEmpty)
           EmptyJajan(
             title: 'Belum ada target tabungan',
-            message:
-                'Buat target barang atau tujuan hematmu dan pantau progresnya di sini.',
+            message: 'Buat target barang atau tujuan hematmu dan pantau progresnya di sini.',
             action: () => _bukaFormTarget(context),
             actionLabel: 'Buat target',
           )

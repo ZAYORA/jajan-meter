@@ -95,15 +95,18 @@ class JajanCalculator {
   ///
   /// Aturan:
   /// - Jatah harian harus > 0 agar streak aktif.
-  /// - Setiap hari dari `tanggalMulai` sampai `hariIni` dihitung berhasil jika
-  ///   total pengeluaran hari tersebut <= `jatahHarian`.
-  /// - Jika pada suatu hari pengeluaran > `jatahHarian`, streak mati (menjadi 0).
-  /// - Jika keesokan harinya total pengeluaran <= `jatahHarian`, streak menyala
-  ///   kembali mulai dari 1.
+  /// - Hari dihitung berhasil jika pengguna aktif pada hari tersebut
+  ///   (membuka aplikasi / tercatat di `hariAktif` ATAU ada transaksi di
+  ///   `totalPerTanggal`) DAN total pengeluaran hari itu <= `jatahHarian`.
+  /// - Jika pengguna tidak membuka aplikasi / tidak ada aktivitas pada suatu
+  ///   hari, atau pengeluaran > `jatahHarian`, streak mati (menjadi 0).
+  /// - Jika keesokan harinya pengguna membuka aplikasi dan pengeluaran <=
+  ///   `jatahHarian`, streak menyala kembali mulai dari 1.
   static HasilStreak hitungStreak({
     required Map<String, int> totalPerTanggal,
     required int jatahHarian,
     required DateTime hariIni,
+    Set<String> hariAktif = const {},
     DateTime? tanggalAkunDibuat,
     int bestStreakTersimpan = 0,
   }) {
@@ -130,7 +133,7 @@ class JajanCalculator {
       if (created.isBefore(start)) start = created;
     }
 
-    for (final key in totalPerTanggal.keys) {
+    for (final key in [...totalPerTanggal.keys, ...hariAktif]) {
       final parsed = _parseKunciTanggal(key);
       if (parsed != null && parsed.isBefore(start)) {
         start = parsed;
@@ -151,8 +154,11 @@ class JajanCalculator {
       !d.isAfter(today);
       d = DateTime(d.year, d.month, d.day + 1)
     ) {
-      final total = totalPerTanggal[_kunciTanggal(d)] ?? 0;
-      if (total <= jatahHarian) {
+      final key = _kunciTanggal(d);
+      final aktif =
+          hariAktif.contains(key) || totalPerTanggal.containsKey(key);
+      final total = totalPerTanggal[key] ?? 0;
+      if (aktif && total <= jatahHarian) {
         running++;
         if (running > best) best = running;
       } else {
@@ -160,11 +166,14 @@ class JajanCalculator {
       }
     }
 
+    final hariIniAktif =
+        hariAktif.contains(keyToday) || totalPerTanggal.containsKey(keyToday);
+
     return HasilStreak(
       currentStreak: running,
       bestStreak: best,
       streakMenyala: running > 0,
-      hariIniAman: totalHariIni <= jatahHarian,
+      hariIniAman: hariIniAktif && totalHariIni <= jatahHarian,
     );
   }
 

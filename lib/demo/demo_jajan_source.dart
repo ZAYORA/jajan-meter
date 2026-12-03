@@ -198,6 +198,18 @@ class DemoJajanSource implements JajanSource {
   }
 
   @override
+  Future<void> catatHariAktif(String tanggalKey) async {
+    final existing = List<String>.from(
+      (_profile['hari_aktif'] as List?) ?? const [],
+    );
+    if (!existing.contains(tanggalKey)) {
+      existing.add(tanggalKey);
+      _profile['hari_aktif'] = existing;
+      _userEvents.add(Map.of(_profile));
+    }
+  }
+
+  @override
   Future<void> bukaLencana(String lencanaId) async {
     if (_unlockedBadges.any((b) => b.lencanaId == lencanaId)) return;
     _unlockedBadges.add(

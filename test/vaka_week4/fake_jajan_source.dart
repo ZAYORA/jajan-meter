@@ -151,6 +151,17 @@ class FakeJajanSource implements JajanSource {
   }
 
   @override
+  Future<void> catatHariAktif(String tanggalKey) async {
+    final existing = List<String>.from(
+      (profile['hari_aktif'] as List?) ?? const [],
+    );
+    if (!existing.contains(tanggalKey)) {
+      existing.add(tanggalKey);
+      profile['hari_aktif'] = existing;
+    }
+  }
+
+  @override
   Future<void> bukaLencana(String lencanaId) async {
     if (badges.any((b) => b.lencanaId == lencanaId)) return;
     badges.add(

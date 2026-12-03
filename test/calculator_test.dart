@@ -124,5 +124,26 @@ void main() {
       expect(hasil.streakMenyala, isTrue);
       expect(hasil.hariIniAman, isTrue);
     });
+
+    test('Streak putus jika tidak membuka aplikasi dan tidak mencatat transaksi, lalu kembali ke 1 saat buka lagi', () {
+      final hasil = JajanCalculator.hitungStreak(
+        totalPerTanggal: {
+          '2026-11-01': 30000,
+          // 2026-11-02 tidak buka aplikasi dan tidak ada transaksi -> putus
+        },
+        hariAktif: {
+          '2026-11-01',
+          // 2026-11-02 tidak ada di hariAktif
+          '2026-11-03', // Hari ini buka aplikasi (meski Rp0 jajan)
+        },
+        jatahHarian: 50000,
+        hariIni: DateTime(2026, 11, 3),
+      );
+
+      expect(hasil.currentStreak, 1);
+      expect(hasil.bestStreak, 1);
+      expect(hasil.streakMenyala, isTrue);
+      expect(hasil.hariIniAman, isTrue);
+    });
   });
 }

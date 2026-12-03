@@ -31,7 +31,7 @@ class JajanStreakPage extends StatelessWidget {
 
     return JajanPage(
       title: 'Streak & Lencana',
-      subtitle: 'Jaga jatah harianmu agar streak terus menyala.',
+      subtitle: 'Buka aplikasi tiap hari & jaga jatah harianmu agar streak terus menyala.',
       child: !p.hasData || !p.hasProfile
           ? const DataWaiting()
           : Column(

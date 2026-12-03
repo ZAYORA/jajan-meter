@@ -20,5 +20,6 @@ abstract interface class JajanSource {
     required int streakSekarang,
     required int streakTerbaik,
   });
+  Future<void> catatHariAktif(String tanggalKey);
   Future<void> bukaLencana(String lencanaId);
 }

@@ -140,6 +140,13 @@ class UserRepository {
     });
   }
 
+  /// Mencatat tanggal hari pengguna membuka aplikasi agar streak tetap valid.
+  Future<void> catatHariAktif(String tanggalKey) {
+    return _dataSource.updateUser(_uid, {
+      'hari_aktif': FieldValue.arrayUnion([tanggalKey]),
+    });
+  }
+
   /// Menandai onboarding telah selesai.
   Future<void> selesaikanOnboarding() {
     return _dataSource.updateUser(_uid, {

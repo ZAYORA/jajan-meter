@@ -58,6 +58,9 @@ class FirebaseJajanSource implements JajanSource {
     streakTerbaik: streakTerbaik,
   );
   @override
+  Future<void> catatHariAktif(String tanggalKey) =>
+      _user.catatHariAktif(tanggalKey);
+  @override
   Future<void> bukaLencana(String lencanaId) => _lencana.bukaLencana(lencanaId);
   @override
   Future<String> tambahTargetHemat(TargetHemat value) =>

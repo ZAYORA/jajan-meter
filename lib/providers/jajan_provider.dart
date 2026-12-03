@@ -60,6 +60,7 @@ class JajanProvider extends ChangeNotifier {
   final Set<String> _unlockRequested = {};
   int? _lastSyncedStreak;
   int? _lastSyncedBest;
+  String? _lastCheckedInDay;
   Timer? _timer;
   bool _disposed = false;
   bool _busy = false;
@@ -166,10 +167,24 @@ class JajanProvider extends ChangeNotifier {
     return raw is num && raw.isFinite && raw > 0 ? raw.toInt() : 0;
   }
 
+  Set<String> get _hariAktif {
+    final raw = _profil['hari_aktif'];
+    final set = <String>{kunciHari(_hariIni)};
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is String && item.isNotEmpty) {
+          set.add(item);
+        }
+      }
+    }
+    return set;
+  }
+
   HasilStreak get hasilStreak => JajanCalculator.hitungStreak(
     totalPerTanggal: _totalPerTanggal,
     jatahHarian: jatahHarian,
     hariIni: _hariIni,
+    hariAktif: _hariAktif,
     tanggalAkunDibuat: parseFirestoreDate(_profil['dibuat_pada']),
     bestStreakTersimpan: _savedBestStreak,
   );
@@ -413,6 +428,15 @@ class JajanProvider extends ChangeNotifier {
 
   void _sinkronkanStreakDanLencana() {
     if (_disposed || !hasData || !hasProfile || !hasBudget) return;
+
+    final todayKey = kunciHari(_hariIni);
+    final rawAktif = _profil['hari_aktif'];
+    final sudahAktifDiProfil =
+        rawAktif is List && rawAktif.contains(todayKey);
+    if (!sudahAktifDiProfil && _lastCheckedInDay != todayKey) {
+      _lastCheckedInDay = todayKey;
+      _source.catatHariAktif(todayKey).ignore();
+    }
 
     final hasil = hasilStreak;
     final profilStreak = (_profil['streak_sekarang'] as num?)?.toInt();

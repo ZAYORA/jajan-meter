@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:jajan_meter/data/jajan_source.dart';
 import 'package:jajan_meter/models/jajan.dart';
 import 'package:jajan_meter/models/kategori.dart';
+import 'package:jajan_meter/models/target_hemat.dart';
 import 'package:jajan_meter/models/user_lencana.dart';
 
 class FakeJajanSource implements JajanSource {
@@ -164,10 +165,47 @@ class FakeJajanSource implements JajanSource {
     badgeEvents.add(List.of(badges));
   }
 
+  List<TargetHemat> targets = [];
+  final targetEvents = StreamController<List<TargetHemat>>.broadcast();
+  int _nextTarget = 0;
+
+  @override
+  Stream<List<TargetHemat>> streamTargetHemat() => Stream.multi((sink) {
+    final sub = targetEvents.stream.listen(sink.add, onError: sink.addError);
+    sink.add(List.of(targets));
+    sink.onCancel = sub.cancel;
+  });
+
+  @override
+  Future<String> tambahTargetHemat(TargetHemat value) async {
+    await _check();
+    final id = 'target-${++_nextTarget}';
+    targets.add(value.copyWith(id: id, userId: 'test'));
+    targetEvents.add(List.of(targets));
+    return id;
+  }
+
+  @override
+  Future<void> ubahTargetHemat(TargetHemat value) async {
+    await _check();
+    final i = targets.indexWhere((t) => t.id == value.id);
+    if (i < 0) throw StateError('missing');
+    targets[i] = value;
+    targetEvents.add(List.of(targets));
+  }
+
+  @override
+  Future<void> hapusTargetHemat(String id) async {
+    await _check();
+    targets.removeWhere((t) => t.id == id);
+    targetEvents.add(List.of(targets));
+  }
+
   Future<void> dispose() async {
     await jajanEvents.close();
     await categoryEvents.close();
     await userEvents.close();
     await badgeEvents.close();
+    await targetEvents.close();
   }
 }

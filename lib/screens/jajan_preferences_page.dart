@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../models/target_hemat.dart';
 import '../providers/jajan_provider.dart';
+import '../vaka_ui/formatters.dart';
 import '../vaka_ui/foundation/widgets/jm_button.dart';
 import '../vaka_ui/jajan_theme.dart';
 import '../vaka_ui/widgets/budget_card.dart';
@@ -77,6 +79,10 @@ class JajanPreferencesPage extends StatelessWidget {
                   const SizedBox(height: 24),
                 ],
                 _BudgetEditor(initial: p.jatahHarian),
+                if (targetOnly) ...[
+                  const SizedBox(height: 24),
+                  const _TargetHematSection(),
+                ],
                 if (onSignOut != null && !targetOnly) ...[
                   const SizedBox(height: 32),
                   JmButton(
@@ -179,6 +185,369 @@ class _BudgetEditorState extends State<_BudgetEditor> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _TargetHematSection extends StatelessWidget {
+  const _TargetHematSection();
+
+  Future<void> _bukaFormTarget(
+    BuildContext context, [
+    TargetHemat? original,
+  ]) async {
+    final namaController = TextEditingController(
+      text: original?.namaTarget ?? '',
+    );
+    final targetController = TextEditingController(
+      text: original != null ? original.targetNominal.toString() : '',
+    );
+    final terkumpulController = TextEditingController(
+      text: original != null ? original.nominalTerkumpul.toString() : '0',
+    );
+    var tenggat =
+        original?.tenggat ?? DateTime.now().add(const Duration(days: 30));
+
+    try {
+      final simpan = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text(
+              original == null ? 'Tambah Target Hemat' : 'Edit Target Hemat',
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    key: const ValueKey('target_name_input'),
+                    controller: namaController,
+                    maxLength: 50,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama target',
+                      hintText: 'Contoh: Beli Sepatu Baru',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('target_amount_input'),
+                    controller: targetController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(12),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Target nominal',
+                      prefixText: 'Rp ',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('target_saved_input'),
+                    controller: terkumpulController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(12),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Nominal terkumpul',
+                      prefixText: 'Rp ',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: tenggat,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) {
+                        setDialogState(() => tenggat = picked);
+                      }
+                    },
+                    icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                    label: Text('Tenggat: ${formatTanggal(tenggat)}'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                key: const ValueKey('confirm_save_target'),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Simpan'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (simpan != true || !context.mounted) return;
+
+      final p = context.read<JajanProvider>();
+      final targetNominal = int.tryParse(targetController.text.trim()) ?? 0;
+      final terkumpul = int.tryParse(terkumpulController.text.trim()) ?? 0;
+
+      final id = await p.simpanTargetHemat(
+        original: original,
+        namaTarget: namaController.text,
+        targetNominal: targetNominal,
+        nominalTerkumpul: terkumpul,
+        tenggat: tenggat,
+      );
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            id != null
+                ? (original == null
+                      ? 'Target hemat ditambahkan.'
+                      : 'Target hemat diperbarui.')
+                : p.actionError ?? 'Target hemat gagal disimpan.',
+          ),
+        ),
+      );
+    } finally {
+      namaController.dispose();
+      targetController.dispose();
+      terkumpulController.dispose();
+    }
+  }
+
+  Future<void> _bukaDialogNabung(
+    BuildContext context,
+    TargetHemat target,
+  ) async {
+    final controller = TextEditingController();
+    try {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Nabung: ${target.namaTarget}'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(12),
+            ],
+            decoration: const InputDecoration(
+              labelText: 'Tambah nominal tabungan',
+              prefixText: 'Rp ',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      );
+
+      if (ok != true || !context.mounted) return;
+      final nominal = int.tryParse(controller.text.trim()) ?? 0;
+      final p = context.read<JajanProvider>();
+      final berhasil = await p.tambahTabunganTarget(target.id, nominal);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            berhasil
+                ? 'Tabungan berhasil ditambahkan!'
+                : p.actionError ?? 'Gagal menambah tabungan.',
+          ),
+        ),
+      );
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _hapusTarget(BuildContext context, TargetHemat target) async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus target hemat?'),
+        content: Text('Target "${target.namaTarget}" akan dihapus.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Hapus',
+              style: TextStyle(color: JajanColors.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !context.mounted) return;
+    final p = context.read<JajanProvider>();
+    final ok = await p.hapusTargetHemat(target.id);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Target hemat dihapus.'
+              : p.actionError ?? 'Gagal menghapus target.',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<JajanProvider>();
+    final targets = p.daftarTargetHemat;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Target Tabungan',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            FilledButton.icon(
+              key: const ValueKey('add_target_hemat'),
+              onPressed: p.isSaving ? null : () => _bukaFormTarget(context),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Tambah'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (targets.isEmpty)
+          EmptyJajan(
+            title: 'Belum ada target tabungan',
+            message:
+                'Buat target barang atau tujuan hematmu dan pantau progresnya di sini.',
+            action: () => _bukaFormTarget(context),
+            actionLabel: 'Buat target',
+          )
+        else
+          for (final target in targets) ...[
+            JajanSurface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          target.namaTarget,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: target.tercapai
+                              ? JajanColors.green.withValues(alpha: 0.16)
+                              : context.softBlue,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          target.tercapai ? 'Tercapai' : 'Berjalan',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: target.tercapai
+                                ? JajanColors.green
+                                : JajanColors.blue,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${formatRupiah(target.nominalTerkumpul)} / ${formatRupiah(target.targetNominal)}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: LinearProgressIndicator(
+                      value: target.progres,
+                      minHeight: 10,
+                      color: target.tercapai
+                          ? JajanColors.green
+                          : JajanColors.blue,
+                      backgroundColor: context.lineColor,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Tenggat: ${formatTanggal(target.tenggat)} · ${(target.progres * 100).round()}%',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      if (!target.tercapai)
+                        OutlinedButton.icon(
+                          onPressed: p.isSaving
+                              ? null
+                              : () => _bukaDialogNabung(context, target),
+                          icon: const Icon(Icons.savings_outlined, size: 18),
+                          label: const Text('Nabung'),
+                        ),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: 'Edit target',
+                        onPressed: p.isSaving
+                            ? null
+                            : () => _bukaFormTarget(context, target),
+                        icon: const Icon(Icons.edit_outlined),
+                      ),
+                      IconButton(
+                        tooltip: 'Hapus target',
+                        onPressed: p.isSaving
+                            ? null
+                            : () => _hapusTarget(context, target),
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: JajanColors.danger,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+      ],
     );
   }
 }

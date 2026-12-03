@@ -7,6 +7,7 @@ import '../data/jajan_source.dart';
 import '../models/jajan.dart';
 import '../models/kategori.dart';
 import '../models/lencana.dart';
+import '../models/target_hemat.dart';
 import '../models/user_lencana.dart';
 import '../utils/calculator.dart';
 import 'jajan_category.dart';
@@ -53,6 +54,7 @@ class JajanProvider extends ChangeNotifier {
   List<Jajan> _items = [];
   List<Kategori> _kategori = [];
   List<UserLencana> _userLencana = [];
+  List<TargetHemat> _targets = [];
   Map<String, dynamic> _profil = {};
   final Map<String, Kategori> _createdCategories = {};
   final Set<String> _unlockRequested = {};
@@ -71,6 +73,7 @@ class JajanProvider extends ChangeNotifier {
 
   List<Jajan> get daftarJajan => List.unmodifiable(_items);
   List<Kategori> get kategori => List.unmodifiable(_kategori);
+  List<TargetHemat> get daftarTargetHemat => List.unmodifiable(_targets);
   bool get isLoading => _ready.length < 3;
   bool get isSaving => _busy;
   bool get hasData => _loaded.contains('transaksi');
@@ -395,6 +398,17 @@ class JajanProvider extends ChangeNotifier {
         }, onError: (_) {}),
       );
     } catch (_) {}
+
+    try {
+      _subscriptions.add(
+        _source.streamTargetHemat().listen((data) {
+          if (_disposed || generation != _generation) return;
+          _targets = List<TargetHemat>.of(data)
+            ..sort((a, b) => a.tenggat.compareTo(b.tenggat));
+          _notify();
+        }, onError: (_) {}),
+      );
+    } catch (_) {}
   }
 
   void _sinkronkanStreakDanLencana() {
@@ -579,6 +593,75 @@ class JajanProvider extends ChangeNotifier {
       }) ??
       false;
 
+  Future<String?> simpanTargetHemat({
+    TargetHemat? original,
+    required String namaTarget,
+    required int targetNominal,
+    int nominalTerkumpul = 0,
+    required DateTime tenggat,
+  }) => _write(() async {
+    final nama = namaTarget.trim();
+    if (nama.isEmpty) {
+      throw const FormatException('Nama target tidak boleh kosong.');
+    }
+    if (nama.length > 50) {
+      throw const FormatException('Nama target maksimal 50 karakter.');
+    }
+    if (targetNominal <= 0 || targetNominal > 999999999999) {
+      throw const FormatException(
+        'Nominal target harus antara Rp1 dan Rp999.999.999.999.',
+      );
+    }
+    if (nominalTerkumpul < 0 || nominalTerkumpul > 999999999999) {
+      throw const FormatException('Nominal terkumpul tidak valid.');
+    }
+
+    final status = nominalTerkumpul >= targetNominal ? 'tercapai' : 'berjalan';
+    final value = TargetHemat(
+      id: original?.id ?? '',
+      userId: original?.userId ?? '',
+      namaTarget: nama,
+      targetNominal: targetNominal,
+      nominalTerkumpul: nominalTerkumpul,
+      tenggat: tenggat,
+      status: status,
+    );
+
+    if (original == null) {
+      return _source.tambahTargetHemat(value);
+    }
+    await _source.ubahTargetHemat(value);
+    return value.id;
+  });
+
+  Future<bool> tambahTabunganTarget(String id, int nominalTambah) async =>
+      await _write(() async {
+        if (nominalTambah <= 0) {
+          throw const FormatException('Nominal tabungan harus lebih dari Rp0.');
+        }
+        final target = _targets.where((t) => t.id == id).firstOrNull;
+        if (target == null) {
+          throw const FormatException('Target hemat tidak ditemukan.');
+        }
+        final baru = target.nominalTerkumpul + nominalTambah;
+        final status = baru >= target.targetNominal ? 'tercapai' : 'berjalan';
+        await _source.ubahTargetHemat(
+          target.copyWith(nominalTerkumpul: baru, status: status),
+        );
+        return true;
+      }) ??
+      false;
+
+  Future<bool> hapusTargetHemat(String id) async =>
+      await _write(() async {
+        if (id.isEmpty || !_targets.any((t) => t.id == id)) {
+          throw const FormatException('Target hemat tidak ditemukan.');
+        }
+        await _source.hapusTargetHemat(id);
+        return true;
+      }) ??
+      false;
+
   String _pesanError(Object e) {
     if (e is FormatException) return e.message;
 
@@ -614,6 +697,7 @@ class JajanProvider extends ChangeNotifier {
     _items = [];
     _kategori = [];
     _userLencana = [];
+    _targets = [];
     _profil = {};
     _createdCategories.clear();
     _unlockRequested.clear();

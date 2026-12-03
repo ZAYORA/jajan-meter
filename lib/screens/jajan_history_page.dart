@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models/jajan.dart';
@@ -14,12 +15,26 @@ class JajanHistoryPage extends StatelessWidget {
   const JajanHistoryPage({super.key, required this.onDetail});
   final ValueChanged<Jajan> onDetail;
   Future<void> _date(BuildContext context, JajanProvider p) async {
-    final value = await showDatePicker(
-      context: context,
-      initialDate: p.tanggalFilter,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2200),
-    );
+    final DateTime? value;
+    switch (p.periode) {
+      case PeriodeJajan.hari:
+        value = await showDatePicker(
+          context: context,
+          initialDate: p.tanggalFilter,
+          firstDate: DateTime(1900),
+          lastDate: DateTime(2200),
+        );
+      case PeriodeJajan.minggu:
+        value = await pilihMingguDialog(
+          context,
+          initialDate: p.tanggalFilter,
+        );
+      case PeriodeJajan.bulan:
+        value = await pilihBulanTahunDialog(
+          context,
+          initialDate: p.tanggalFilter,
+        );
+    }
     if (value != null && context.mounted) p.setFilter(tanggal: value);
   }
 
@@ -32,9 +47,13 @@ class JajanHistoryPage extends StatelessWidget {
       p.akhirRentang.month,
       p.akhirRentang.day - 1,
     );
-    final range = p.periode == PeriodeJajan.hari
-        ? formatTanggal(p.tanggalFilter)
-        : '${formatTanggal(p.awalRentang)} – ${formatTanggal(end)}';
+    final range = switch (p.periode) {
+      PeriodeJajan.hari => formatTanggal(p.tanggalFilter),
+      PeriodeJajan.minggu =>
+        'Sen, ${formatTanggal(p.awalRentang)} – Min, ${formatTanggal(end)}',
+      PeriodeJajan.bulan =>
+        DateFormat('MMMM yyyy', 'id_ID').format(p.tanggalFilter),
+    };
     return JajanPage(
       title: 'Riwayat Jajan',
       subtitle: 'Jejak kecil untuk kebiasaan besar.',

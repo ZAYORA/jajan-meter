@@ -32,47 +32,48 @@ class _JajanApplicationState extends State<JajanApplication> {
   }
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider<AuthProvider>.value(
-    value: _authProvider,
-    child: StreamBuilder<User?>(
-      stream: _login,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.active &&
-            !snapshot.hasError &&
-            snapshot.data != null) {
-          final uid = snapshot.data!.uid;
-          _auth.pastikanDokumenSesi();
-          return JajanSessionApp(
-            key: ValueKey(uid),
-            source: FirebaseJajanSource(uid),
-            onSignOut: _auth.keluar,
-          );
-        }
-        return MaterialApp(
-          title: 'Jajan Meter',
-          debugShowCheckedModeBanner: false,
-          theme: buildJajanTheme(),
-          home: snapshot.hasError
-              ? Scaffold(
-                  body: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('Belum berhasil memeriksa sesi akun.'),
-                        TextButton(
-                          onPressed: () =>
-                              setState(() => _login = _auth.statusLogin),
-                          child: const Text('Coba lagi'),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : snapshot.connectionState == ConnectionState.waiting
-              ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-              : const HalamanAuth(),
+  Widget build(BuildContext context) => StreamBuilder<User?>(
+    stream: _login,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.active &&
+          !snapshot.hasError &&
+          snapshot.data != null) {
+        final uid = snapshot.data!.uid;
+        _auth.pastikanDokumenSesi();
+        return JajanSessionApp(
+          key: ValueKey(uid),
+          source: FirebaseJajanSource(uid),
+          onSignOut: _auth.keluar,
         );
-      },
-    ),
+      }
+      return MaterialApp(
+        key: const ValueKey('auth_app'),
+        title: 'Jajan Meter',
+        debugShowCheckedModeBanner: false,
+        theme: buildJajanTheme(),
+        home: snapshot.hasError
+            ? Scaffold(
+                body: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Belum berhasil memeriksa sesi akun.'),
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _login = _auth.statusLogin),
+                        child: const Text('Coba lagi'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : snapshot.connectionState == ConnectionState.waiting
+            ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+            : ChangeNotifierProvider<AuthProvider>.value(
+                value: _authProvider,
+                child: const HalamanAuth(),
+              ),
+      );
+    },
   );
 }

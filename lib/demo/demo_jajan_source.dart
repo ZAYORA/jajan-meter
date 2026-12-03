@@ -8,11 +8,7 @@ import '../models/user_lencana.dart';
 
 /// Hanya dipakai entrypoint demo dan tes. Tidak terhubung ke Firebase.
 class DemoJajanSource implements JajanSource {
-  DemoJajanSource({
-    DateTime? date,
-    String nama = 'Vaka',
-    bool gelap = false,
-  }) {
+  DemoJajanSource({DateTime? date, String nama = 'Vaka', bool gelap = false}) {
     final day = date ?? DateTime.now();
 
     _profile = {
@@ -58,10 +54,7 @@ class DemoJajanSource implements JajanSource {
         'transport': 'Transport',
         'lainnya': 'Lainnya',
       }.entries)
-        Kategori(
-          id: 'demo-cat-${entry.key}',
-          nama: entry.value,
-        ),
+        Kategori(id: 'demo-cat-${entry.key}', nama: entry.value),
     ];
   }
 
@@ -83,8 +76,7 @@ class DemoJajanSource implements JajanSource {
 
   final _jajanEvents = StreamController<List<Jajan>>.broadcast();
   final _categoryEvents = StreamController<List<Kategori>>.broadcast();
-  final _userEvents =
-      StreamController<Map<String, dynamic>?>.broadcast();
+  final _userEvents = StreamController<Map<String, dynamic>?>.broadcast();
   final _badgeEvents = StreamController<List<UserLencana>>.broadcast();
   final _targetEvents = StreamController<List<TargetHemat>>.broadcast();
 
@@ -92,56 +84,53 @@ class DemoJajanSource implements JajanSource {
 
   @override
   Stream<List<Jajan>> streamJajan() => Stream.multi((controller) {
-        final sub = _jajanEvents.stream.listen(
-          controller.add,
-          onError: controller.addError,
-        );
-        controller.add(List.of(_items));
-        controller.onCancel = sub.cancel;
-      });
+    final sub = _jajanEvents.stream.listen(
+      controller.add,
+      onError: controller.addError,
+    );
+    controller.add(List.of(_items));
+    controller.onCancel = sub.cancel;
+  });
 
   @override
   Stream<List<Kategori>> streamKategori() => Stream.multi((controller) {
-        final sub = _categoryEvents.stream.listen(
-          controller.add,
-          onError: controller.addError,
-        );
-        controller.add(List.of(_categories));
-        controller.onCancel = sub.cancel;
-      });
+    final sub = _categoryEvents.stream.listen(
+      controller.add,
+      onError: controller.addError,
+    );
+    controller.add(List.of(_categories));
+    controller.onCancel = sub.cancel;
+  });
 
   @override
-  Stream<Map<String, dynamic>?> streamPengguna() =>
-      Stream.multi((controller) {
-        final sub = _userEvents.stream.listen(
-          controller.add,
-          onError: controller.addError,
-        );
-        controller.add(Map.of(_profile));
-        controller.onCancel = sub.cancel;
-      });
+  Stream<Map<String, dynamic>?> streamPengguna() => Stream.multi((controller) {
+    final sub = _userEvents.stream.listen(
+      controller.add,
+      onError: controller.addError,
+    );
+    controller.add(Map.of(_profile));
+    controller.onCancel = sub.cancel;
+  });
 
   @override
-  Stream<List<UserLencana>> streamUserLencana() =>
-      Stream.multi((controller) {
-        final sub = _badgeEvents.stream.listen(
-          controller.add,
-          onError: controller.addError,
-        );
-        controller.add(List.of(_unlockedBadges));
-        controller.onCancel = sub.cancel;
-      });
+  Stream<List<UserLencana>> streamUserLencana() => Stream.multi((controller) {
+    final sub = _badgeEvents.stream.listen(
+      controller.add,
+      onError: controller.addError,
+    );
+    controller.add(List.of(_unlockedBadges));
+    controller.onCancel = sub.cancel;
+  });
 
   @override
-  Stream<List<TargetHemat>> streamTargetHemat() =>
-      Stream.multi((controller) {
-        final sub = _targetEvents.stream.listen(
-          controller.add,
-          onError: controller.addError,
-        );
-        controller.add(List.of(_targets));
-        controller.onCancel = sub.cancel;
-      });
+  Stream<List<TargetHemat>> streamTargetHemat() => Stream.multi((controller) {
+    final sub = _targetEvents.stream.listen(
+      controller.add,
+      onError: controller.addError,
+    );
+    controller.add(List.of(_targets));
+    controller.onCancel = sub.cancel;
+  });
 
   @override
   Future<String> tambahJajan(Jajan value) async {
@@ -185,9 +174,7 @@ class DemoJajanSource implements JajanSource {
   Future<String> tambahKategori(String nama) async {
     final id = 'demo-cat-${++_next}';
 
-    _categories.add(
-      Kategori(id: id, nama: nama),
-    );
+    _categories.add(Kategori(id: id, nama: nama));
 
     _categoryEvents.add(List.of(_categories));
     return id;
@@ -196,6 +183,7 @@ class DemoJajanSource implements JajanSource {
   @override
   Future<void> setJatahHarian(int nilai) async {
     _profile['jatah_harian'] = nilai;
+    _profile['jatah_harian_diubah_pada'] = DateTime.now();
     _userEvents.add(Map.of(_profile));
   }
 

@@ -115,6 +115,7 @@ class FakeJajanSource implements JajanSource {
   Future<void> setJatahHarian(int nilai) async {
     await _check();
     profile['jatah_harian'] = nilai;
+    profile['jatah_harian_diubah_pada'] = DateTime.now();
     emitProfile();
   }
 

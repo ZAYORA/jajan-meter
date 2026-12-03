@@ -10,6 +10,7 @@ import '../models/lencana.dart';
 import '../models/target_hemat.dart';
 import '../models/user_lencana.dart';
 import '../utils/calculator.dart';
+import '../vaka_ui/formatters.dart';
 import 'jajan_category.dart';
 
 enum PeriodeJajan { hari, minggu, bulan }
@@ -310,8 +311,7 @@ class JajanProvider extends ChangeNotifier {
   Map<String, int> get totalPerKategoriMingguIni =>
       _kelompok((j) => j.kategori);
 
-  Map<String, int> get totalPerAlasanMingguIni =>
-      _kelompok((j) => j.alasan);
+  Map<String, int> get totalPerAlasanMingguIni => _kelompok((j) => j.alasan);
 
   Jajan? cariJajan(String id) => _items.where((j) => j.id == id).firstOrNull;
 
@@ -431,8 +431,7 @@ class JajanProvider extends ChangeNotifier {
 
     final todayKey = kunciHari(_hariIni);
     final rawAktif = _profil['hari_aktif'];
-    final sudahAktifDiProfil =
-        rawAktif is List && rawAktif.contains(todayKey);
+    final sudahAktifDiProfil = rawAktif is List && rawAktif.contains(todayKey);
     if (!sudahAktifDiProfil && _lastCheckedInDay != todayKey) {
       _lastCheckedInDay = todayKey;
       _source.catatHariAktif(todayKey).ignore();
@@ -579,8 +578,30 @@ class JajanProvider extends ChangeNotifier {
       }) ??
       false;
 
+  DateTime? get tanggalUbahJatahTerakhir =>
+      parseFirestoreDate(_profil['jatah_harian_diubah_pada']);
+
+  bool get bolehUbahJatahHarian {
+    if (jatahHarian <= 0) return true;
+    final last = tanggalUbahJatahTerakhir;
+    if (last == null) return true;
+    final localLast = last.toLocal();
+    return localLast.year != _hariIni.year || localLast.month != _hariIni.month;
+  }
+
+  DateTime? get tanggalBisaUbahJatahBerikutnya {
+    if (bolehUbahJatahHarian) return null;
+    final localLast = tanggalUbahJatahTerakhir!.toLocal();
+    return DateTime(localLast.year, localLast.month + 1, 1);
+  }
+
   Future<bool> setJatahHarian(int nilai) async =>
       await _write(() async {
+        if (!bolehUbahJatahHarian) {
+          throw FormatException(
+            'Jatah harian hanya dapat diubah sebulan sekali. Bisa diubah lagi pada ${formatTanggal(tanggalBisaUbahJatahBerikutnya!)}.',
+          );
+        }
         if (nilai < 0 || nilai > 999999999999) {
           throw const FormatException('Jatah harus berupa rupiah yang valid.');
         }
@@ -594,15 +615,11 @@ class JajanProvider extends ChangeNotifier {
         final value = nama.trim();
 
         if (value.isEmpty) {
-          throw const FormatException(
-            'Nama panggilan tidak boleh kosong.',
-          );
+          throw const FormatException('Nama panggilan tidak boleh kosong.');
         }
 
         if (value.length > 30) {
-          throw const FormatException(
-            'Nama panggilan maksimal 30 karakter.',
-          );
+          throw const FormatException('Nama panggilan maksimal 30 karakter.');
         }
 
         await _source.setNamaPanggilan(value);

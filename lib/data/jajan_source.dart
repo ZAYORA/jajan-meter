@@ -18,6 +18,7 @@ abstract interface class JajanSource {
   Future<void> setJatahHarian(int nilai);
   Future<void> setNamaPanggilan(String nama);
   Future<void> setTema(String tema);
+  Future<void> setAvatar(String avatarId);
   Future<void> simpanStreak({
     required int streakSekarang,
     required int streakTerbaik,

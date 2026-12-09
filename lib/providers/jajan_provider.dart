@@ -10,7 +10,9 @@ import '../models/lencana.dart';
 import '../models/target_hemat.dart';
 import '../models/user_lencana.dart';
 import '../utils/calculator.dart';
+import '../utils/csv_jajan.dart';
 import '../vaka_ui/formatters.dart';
+import '../vaka_ui/widgets/jajan_avatar.dart';
 import 'jajan_category.dart';
 
 enum PeriodeJajan { hari, minggu, bulan }
@@ -97,6 +99,12 @@ class JajanProvider extends ChangeNotifier {
       return nama.trim();
     }
     return 'teman jajan';
+  }
+
+  /// Id avatar profil; null bila belum memilih atau id tidak dikenal.
+  String? get avatarId {
+    final value = _profil['avatar'];
+    return value is String && cariAvatar(value) != null ? value : null;
   }
 
   int get jatahHarian {
@@ -578,6 +586,66 @@ class JajanProvider extends ChangeNotifier {
       }) ??
       false;
 
+  String _kunciDuplikat(
+    DateTime tanggal,
+    int nominal,
+    String kelompok,
+    String alasan,
+  ) {
+    final t = tanggal.toLocal();
+    return '${t.year}-${t.month}-${t.day} ${t.hour}:${t.minute}'
+        '|$nominal|$kelompok|${alasan.trim().toLowerCase()}';
+  }
+
+  /// Menyimpan baris hasil [CsvJajan.parse] satu per satu. Baris yang sama
+  /// persis (menit, nominal, kategori, alasan) dengan data yang sudah ada atau
+  /// dengan baris sebelumnya dilewati agar impor ulang tidak menggandakan data.
+  /// Berhenti pada kegagalan pertama dan melaporkan sisanya.
+  Future<HasilImpor> imporJajan(List<BarisImporJajan> baris) async {
+    final sudahAda = <String>{
+      for (final j in _items)
+        _kunciDuplikat(
+          j.tanggal,
+          j.nominal,
+          kelompokKategori(j.kategori),
+          j.alasan,
+        ),
+    };
+    var ditambah = 0;
+    var dilewati = 0;
+
+    for (final b in baris) {
+      if (_disposed) break;
+      final kunci = _kunciDuplikat(
+        b.tanggal,
+        b.nominal,
+        b.kelompok,
+        b.alasan,
+      );
+      if (!sudahAda.add(kunci)) {
+        dilewati++;
+        continue;
+      }
+      final id = await simpanJajan(
+        nominal: b.nominal,
+        kelompok: b.kelompok,
+        alasan: b.alasan,
+        tanggal: b.tanggal,
+        catatan: b.catatan,
+      );
+      if (id == null) {
+        return HasilImpor(
+          ditambah: ditambah,
+          dilewati: dilewati,
+          belumDiproses: baris.length - ditambah - dilewati,
+          pesanError: _writeError ?? 'Impor berhenti sebelum semua baris tersimpan.',
+        );
+      }
+      ditambah++;
+    }
+    return HasilImpor(ditambah: ditambah, dilewati: dilewati);
+  }
+
   DateTime? _jatahDiubahLokal;
 
   DateTime? get tanggalUbahJatahTerakhir =>
@@ -639,6 +707,17 @@ class JajanProvider extends ChangeNotifier {
       }) ??
       false;
 
+  Future<bool> setAvatar(String id) async =>
+      await _write(() async {
+        if (cariAvatar(id) == null) {
+          throw const FormatException('Avatar tidak dikenal.');
+        }
+
+        await _source.setAvatar(id);
+        return true;
+      }) ??
+      false;
+
   Future<bool> setTema(bool gelap) async =>
       await _write(() async {
         await _source.setTema(gelap ? 'gelap' : 'terang');
@@ -678,6 +757,8 @@ class JajanProvider extends ChangeNotifier {
       nominalTerkumpul: nominalTerkumpul,
       tenggat: tenggat,
       status: status,
+      sisaDitabungTanggal: original?.sisaDitabungTanggal,
+      sisaDitabung: original?.sisaDitabung ?? 0,
     );
 
     if (original == null) {
@@ -700,6 +781,64 @@ class JajanProvider extends ChangeNotifier {
         final status = baru >= target.targetNominal ? 'tercapai' : 'berjalan';
         await _source.ubahTargetHemat(
           target.copyWith(nominalTerkumpul: baru, status: status),
+        );
+        return true;
+      }) ??
+      false;
+
+  /// Target yang menerima sisa jatah hari ini, atau null bila belum ditabung.
+  TargetHemat? get targetSisaHariIni => _targets
+      .where((t) => t.sisaDitabungTanggal == kunciHari(_hariIni))
+      .firstOrNull;
+
+  bool get sisaHariIniSudahDitabung => targetSisaHariIni != null;
+
+  /// Sisa jatah hari ini yang bisa ditabung. Nol jika jatah belum diatur,
+  /// data belum dimuat, atau jatah hari ini sudah habis.
+  int get sisaJatahBisaDitabung =>
+      hasBudget && hasData && sisaJatah > 0 ? sisaJatah : 0;
+
+  /// Menabung seluruh sisa jatah hari ini ke satu target. Hanya sekali per hari.
+  /// Sisa jatah dihitung ulang dari nol tiap pukul 00.00 (lihat [refreshClock]),
+  /// jadi sisa yang tidak ditabung sebelum tengah malam tidak terbawa ke besok.
+  Future<bool> tabungSisaJatah(String targetId) async =>
+      await _write(() async {
+        if (!hasBudget) {
+          throw const FormatException('Atur jatah harian lebih dulu.');
+        }
+        if (!hasData) {
+          throw const FormatException('Tunggu data akun selesai dimuat.');
+        }
+        final hariKunci = kunciHari(_hariIni);
+        if (sisaHariIniSudahDitabung) {
+          throw const FormatException(
+            'Sisa jatah hari ini sudah ditabung. Bisa ditabung lagi besok '
+            'setelah pukul 00.00.',
+          );
+        }
+        final nominal = sisaJatahBisaDitabung;
+        if (nominal <= 0) {
+          throw const FormatException(
+            'Tidak ada sisa jatah hari ini untuk ditabung.',
+          );
+        }
+        final target = _targets.where((t) => t.id == targetId).firstOrNull;
+        if (target == null) {
+          throw const FormatException('Target hemat tidak ditemukan.');
+        }
+        if (target.tercapai) {
+          throw const FormatException(
+            'Target ini sudah tercapai. Pilih target lain.',
+          );
+        }
+        final baru = target.nominalTerkumpul + nominal;
+        await _source.ubahTargetHemat(
+          target.copyWith(
+            nominalTerkumpul: baru,
+            status: baru >= target.targetNominal ? 'tercapai' : 'berjalan',
+            sisaDitabungTanggal: hariKunci,
+            sisaDitabung: nominal,
+          ),
         );
         return true;
       }) ??

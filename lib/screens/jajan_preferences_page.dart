@@ -467,6 +467,8 @@ class _TargetHematSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
+        const _KartuTabungSisa(),
+        const SizedBox(height: 12),
         if (targets.isEmpty)
           EmptyJajan(
             title: 'Belum ada target tabungan',
@@ -571,6 +573,122 @@ class _TargetHematSection extends StatelessWidget {
             const SizedBox(height: 12),
           ],
       ],
+    );
+  }
+}
+
+/// Menabung sisa jatah harian ke satu target. Sisa jatah dihitung ulang tiap
+/// pukul 00.00, jadi kartu ini kembali aktif setiap hari.
+class _KartuTabungSisa extends StatefulWidget {
+  const _KartuTabungSisa();
+
+  @override
+  State<_KartuTabungSisa> createState() => _KartuTabungSisaState();
+}
+
+class _KartuTabungSisaState extends State<_KartuTabungSisa> {
+  String? _targetId;
+
+  Future<void> _tabung(JajanProvider p, TargetHemat target, int nominal) async {
+    final ok = await p.tabungSisaJatah(target.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? '${formatRupiah(nominal)} ditabung ke "${target.namaTarget}".'
+              : p.actionError ?? 'Sisa jatah gagal ditabung.',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<JajanProvider>();
+    final aktif = p.daftarTargetHemat.where((t) => !t.tercapai).toList();
+    final sudah = p.targetSisaHariIni;
+    final sisa = p.sisaJatahBisaDitabung;
+    final terpilih =
+        aktif.where((t) => t.id == _targetId).firstOrNull ?? aktif.firstOrNull;
+
+    String? kendala;
+    if (sudah == null) {
+      if (!p.hasBudget) {
+        kendala = 'Atur jatah harian dulu agar sisa jatah bisa dihitung.';
+      } else if (aktif.isEmpty) {
+        kendala = 'Buat target tabungan dulu untuk menampung sisa jatah.';
+      } else if (sisa <= 0) {
+        kendala = 'Belum ada sisa jatah hari ini untuk ditabung.';
+      }
+    }
+
+    return JajanSurface(
+      key: const ValueKey('kartu_tabung_sisa'),
+      color: context.softBlue,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.savings_outlined, color: JajanColors.blue),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Tabung sisa jatah hari ini',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            formatRupiah(sudah != null ? sudah.sisaDitabung : sisa),
+            key: const ValueKey('tabung_sisa_nominal'),
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            sudah != null
+                ? 'Sudah ditabung ke "${sudah.namaTarget}". '
+                      'Bisa ditabung lagi besok setelah pukul 00.00.'
+                : 'Direset otomatis tiap pukul 00.00. Sisa yang tidak '
+                      'ditabung sebelum itu tidak terbawa ke besok.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (sudah == null && aktif.length > 1) ...[
+            const SizedBox(height: 12),
+            Text('Tabung ke', style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final t in aktif)
+                  ChoiceChip(
+                    label: Text(t.namaTarget),
+                    selected: terpilih?.id == t.id,
+                    selectedColor: JajanColors.blue,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _targetId = t.id),
+                  ),
+              ],
+            ),
+          ],
+          if (kendala != null) ...[
+            const SizedBox(height: 12),
+            Text(kendala, style: Theme.of(context).textTheme.bodySmall),
+          ] else if (sudah == null && terpilih != null) ...[
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              key: const ValueKey('tabung_sisa_button'),
+              onPressed: p.isSaving ? null : () => _tabung(p, terpilih, sisa),
+              icon: const Icon(Icons.savings_outlined, size: 18),
+              label: Text('Tabung ${formatRupiah(sisa)}'),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

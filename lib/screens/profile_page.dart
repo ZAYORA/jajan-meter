@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/jajan_provider.dart';
 import '../vaka_ui/jajan_theme.dart';
+import '../vaka_ui/widgets/jajan_avatar.dart';
 import '../vaka_ui/widgets/jajan_surface.dart';
 import 'jajan_shared.dart';
 
@@ -91,6 +92,27 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
+  Future<void> _pilihAvatar(BuildContext context) async {
+    final provider = context.read<JajanProvider>();
+    final id = await pilihAvatarSheet(context, terpilih: provider.avatarId);
+
+    if (id == null || id == provider.avatarId || !context.mounted) return;
+
+    final berhasil = await provider.setAvatar(id);
+
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          berhasil
+              ? 'Avatar berhasil diperbarui.'
+              : provider.actionError ?? 'Avatar gagal diperbarui.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _konfirmasiLogout(BuildContext context) async {
     final yakin = await showDialog<bool>(
       context: context,
@@ -165,14 +187,42 @@ class ProfilePage extends StatelessWidget {
           JajanSurface(
             child: Column(
               children: [
-                CircleAvatar(
-                  radius: 42,
-                  backgroundColor: warna.primaryContainer,
-                  child: Icon(
-                    Icons.person_rounded,
-                    size: 48,
-                    color: warna.primary,
+                Semantics(
+                  button: true,
+                  label: 'Ganti avatar',
+                  child: InkWell(
+                    key: const ValueKey('profile_avatar'),
+                    customBorder: const CircleBorder(),
+                    onTap: provider.isSaving
+                        ? null
+                        : () => _pilihAvatar(context),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        JajanAvatar(avatarId: provider.avatarId, radius: 42),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: CircleAvatar(
+                            radius: 14,
+                            backgroundColor: warna.primary,
+                            child: Icon(
+                              Icons.edit,
+                              size: 14,
+                              color: warna.onPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: provider.isSaving
+                      ? null
+                      : () => _pilihAvatar(context),
+                  child: const Text('Ganti avatar'),
                 ),
                 const SizedBox(height: 14),
                 Text(nama, style: Theme.of(context).textTheme.titleLarge),

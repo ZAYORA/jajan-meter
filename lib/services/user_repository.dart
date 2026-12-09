@@ -126,6 +126,16 @@ class UserRepository {
     return _dataSource.updateUser(_uid, {'tema': tema});
   }
 
+  /// Mengubah avatar profil. Hanya id avatar yang disimpan.
+  Future<void> setAvatar(String avatarId) {
+    final id = avatarId.trim();
+    if (id.isEmpty || id.length > 30) {
+      throw ArgumentError('Avatar tidak valid.');
+    }
+
+    return _dataSource.updateUser(_uid, {'avatar': id});
+  }
+
   /// Menyimpan data streak saat ini dan rekor terbaik ke Firestore.
   Future<void> simpanStreak({
     required int streakSekarang,

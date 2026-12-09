@@ -39,6 +39,7 @@ class _JajanWorkspaceState extends State<JajanWorkspace> {
       selectedIndex: _index,
       onSelected: _select,
       nickname: p.namaPanggilan,
+      avatarId: p.avatarId,
       showMobileNavigation: !route && (_index < 4 || _index == 6),
       child: Column(
         children: [
@@ -152,6 +153,7 @@ class _RouteHost extends StatelessWidget {
       selectedIndex: index,
       onSelected: onSelect,
       nickname: p.namaPanggilan,
+      avatarId: p.avatarId,
       showMobileNavigation: false,
       child: Column(
         children: [

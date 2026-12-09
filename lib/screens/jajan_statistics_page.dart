@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +8,7 @@ import '../models/jajan.dart';
 import '../providers/jajan_provider.dart';
 import '../services/rekap_repository.dart';
 import '../utils/calculator.dart';
+import '../utils/csv_jajan.dart';
 import '../vaka_ui/formatters.dart';
 import '../vaka_ui/jajan_theme.dart';
 import '../vaka_ui/widgets/jajan_surface.dart';
@@ -86,6 +88,205 @@ class _JajanStatisticsPageState extends State<JajanStatisticsPage> {
           setState(() => _tanggal = DateTime(picked, _tanggal.month, 1));
         }
     }
+  }
+
+  void _snack(String pesan) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
+  }
+
+  Future<void> _ekspor(HasilRekap hasil) async {
+    final csv = CsvJajan.encode(hasil.daftarTransaksi);
+    final salin = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ekspor CSV'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${hasil.jumlahTransaksi} transaksi · ${_labelPeriode()}',
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: dialogContext.lineColor),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      csv,
+                      key: const ValueKey('export_csv_preview'),
+                      style: const TextStyle(fontSize: 12, height: 1.4),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Salin lalu tempel ke aplikasi catatan atau spreadsheet, atau '
+                'simpan sebagai file .csv. Data yang sama bisa diimpor kembali.',
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Tutup'),
+          ),
+          FilledButton.icon(
+            key: const ValueKey('export_csv_copy'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.copy_outlined, size: 18),
+            label: const Text('Salin'),
+          ),
+        ],
+      ),
+    );
+    if (salin != true) return;
+    await Clipboard.setData(ClipboardData(text: csv));
+    _snack('CSV disalin ke papan klip.');
+  }
+
+  Future<void> _impor() async {
+    final provider = context.read<JajanProvider>();
+    final controller = TextEditingController();
+    var sedangImpor = false;
+    String? pesan;
+
+    try {
+      final ringkasan = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: const Text('Impor CSV'),
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Tempel isi CSV dengan kolom: '
+                      '${CsvJajan.kolom.join(', ')}. '
+                      'Baris yang sudah ada dilewati.',
+                      style: Theme.of(ctx).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const ValueKey('import_csv_input'),
+                      controller: controller,
+                      enabled: !sedangImpor,
+                      minLines: 5,
+                      maxLines: 8,
+                      keyboardType: TextInputType.multiline,
+                      style: const TextStyle(fontSize: 12),
+                      decoration: const InputDecoration(
+                        hintText:
+                            'tanggal,nominal,kategori,alasan,catatan\n'
+                            '2026-12-09 12:15,20000,Makan,Lapar,Nasi ayam',
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: sedangImpor
+                          ? null
+                          : () async {
+                              final data = await Clipboard.getData(
+                                Clipboard.kTextPlain,
+                              );
+                              final teks = data?.text;
+                              if (teks != null && teks.isNotEmpty) {
+                                controller.text = teks;
+                              }
+                            },
+                      icon: const Icon(Icons.content_paste_outlined, size: 18),
+                      label: const Text('Tempel dari papan klip'),
+                    ),
+                    if (sedangImpor) ...[
+                      const SizedBox(height: 8),
+                      const LinearProgressIndicator(),
+                    ],
+                    if (pesan != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        pesan!,
+                        style: TextStyle(
+                          color: Theme.of(ctx).colorScheme.error,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: sedangImpor
+                    ? null
+                    : () => Navigator.pop(dialogContext),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                key: const ValueKey('import_csv_confirm'),
+                onPressed: sedangImpor
+                    ? null
+                    : () async {
+                        final hasilParse = CsvJajan.parse(controller.text);
+                        if (hasilParse.baris.isEmpty) {
+                          setDialogState(
+                            () => pesan = hasilParse.galat.take(3).join('\n'),
+                          );
+                          return;
+                        }
+                        setDialogState(() {
+                          sedangImpor = true;
+                          pesan = null;
+                        });
+                        final hasil = await provider.imporJajan(
+                          hasilParse.baris,
+                        );
+                        if (!dialogContext.mounted) return;
+                        Navigator.pop(
+                          dialogContext,
+                          _ringkasanImpor(hasil, hasilParse.galat.length),
+                        );
+                      },
+                child: const Text('Impor'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (ringkasan != null) _snack(ringkasan);
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  String _ringkasanImpor(HasilImpor hasil, int barisTidakValid) {
+    final bagian = <String>[
+      '${hasil.ditambah} jajan ditambahkan',
+      if (hasil.dilewati > 0) '${hasil.dilewati} dilewati karena sudah ada',
+      if (barisTidakValid > 0) '$barisTidakValid baris tidak valid diabaikan',
+    ];
+    final teks = 'Impor selesai: ${bagian.join(', ')}.';
+    if (!hasil.berhenti) return teks;
+    return 'Impor berhenti: ${hasil.pesanError} '
+        '(${hasil.ditambah} tersimpan, ${hasil.belumDiproses} belum). '
+        'Impor ulang akan melewati yang sudah tersimpan.';
   }
 
   List<_BarPoint> _buildBarPoints(HasilRekap hasil) {
@@ -235,6 +436,20 @@ class _JajanStatisticsPageState extends State<JajanStatisticsPage> {
               TextButton(
                 onPressed: () => setState(() => _tanggal = p.hariIni),
                 child: const Text('Ke hari ini'),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('stat_export'),
+                onPressed: hasil.daftarTransaksi.isEmpty
+                    ? null
+                    : () => _ekspor(hasil),
+                icon: const Icon(Icons.file_upload_outlined, size: 18),
+                label: const Text('Ekspor'),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('stat_import'),
+                onPressed: p.isSaving ? null : _impor,
+                icon: const Icon(Icons.file_download_outlined, size: 18),
+                label: const Text('Impor'),
               ),
             ],
           ),

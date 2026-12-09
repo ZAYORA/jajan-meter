@@ -7,6 +7,7 @@ class UserModel {
   final int jatahHarian;
   final bool onboardingSelesai;
   final String tema;
+  final String? avatar;
   final DateTime? dibuatPada;
 
   const UserModel({
@@ -16,6 +17,7 @@ class UserModel {
     this.jatahHarian = 0,
     this.onboardingSelesai = false,
     this.tema = 'terang',
+    this.avatar,
     this.dibuatPada,
   });
 
@@ -40,6 +42,7 @@ class UserModel {
       jatahHarian: (map['jatah_harian'] as num?)?.toInt() ?? 0,
       onboardingSelesai: map['onboarding_selesai'] as bool? ?? false,
       tema: map['tema'] as String? ?? 'terang',
+      avatar: map['avatar'] as String?,
       dibuatPada: tanggalDibuat,
     );
   }
@@ -52,6 +55,7 @@ class UserModel {
       'jatah_harian': jatahHarian,
       'onboarding_selesai': onboardingSelesai,
       'tema': tema,
+      if (avatar != null) 'avatar': avatar,
       'dibuat_pada': dibuatPada,
     };
   }
@@ -62,6 +66,7 @@ class UserModel {
     int? jatahHarian,
     bool? onboardingSelesai,
     String? tema,
+    String? avatar,
     DateTime? dibuatPada,
   }) {
     return UserModel(
@@ -71,6 +76,7 @@ class UserModel {
       jatahHarian: jatahHarian ?? this.jatahHarian,
       onboardingSelesai: onboardingSelesai ?? this.onboardingSelesai,
       tema: tema ?? this.tema,
+      avatar: avatar ?? this.avatar,
       dibuatPada: dibuatPada ?? this.dibuatPada,
     );
   }

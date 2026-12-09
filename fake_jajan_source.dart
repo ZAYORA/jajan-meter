@@ -144,6 +144,13 @@ class FakeJajanSource implements JajanSource {
   }
 
   @override
+  Future<void> setAvatar(String avatarId) async {
+    await _check();
+    profile['avatar'] = avatarId;
+    emitProfile();
+  }
+
+  @override
   Future<void> simpanStreak({
     required int streakSekarang,
     required int streakTerbaik,

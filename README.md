@@ -15,8 +15,12 @@ cepat habis. Jajan Meter membantu mencatat jajan dengan cepat (target
 - Beranda: sisa jatah harian dan transaksi terbaru
 - Tambah Jajan: nominal, kategori, alasan, tanggal, catatan
 - Riwayat: filter hari, minggu, bulan, kategori; edit dan hapus
-- Statistik: grafik per hari, kategori, dan alasan
+- Statistik: grafik per hari, kategori, dan alasan; ekspor/impor CSV
+  (salin dan tempel, baris yang sudah ada dilewati saat impor)
 - Target Hemat: jatah, progres, peringatan sisa 20%
+- Tabung sisa jatah: sisa jatah hari ini bisa ditabung ke target, sekali per
+  hari, dan dihitung ulang tiap pukul 00.00
+- Profil: pilihan avatar bawaan
 - Streak dan Lencana (3, 7, 14 hari)
 - Rekap Mingguan
 - Pendukung: Onboarding, Pengaturan, mode gelap, ekspor CSV

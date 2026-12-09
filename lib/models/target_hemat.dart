@@ -11,6 +11,8 @@ class TargetHemat {
     this.nominalTerkumpul = 0,
     required this.tenggat,
     this.status = 'berjalan',
+    this.sisaDitabungTanggal,
+    this.sisaDitabung = 0,
   });
 
   final String id;
@@ -20,6 +22,13 @@ class TargetHemat {
   final int nominalTerkumpul;
   final DateTime tenggat;
   final String status;
+
+  /// Kunci hari (yyyy-MM-dd) terakhir sisa jatah harian ditabung ke target ini.
+  /// Dipakai agar sisa jatah hanya bisa ditabung sekali per hari.
+  final String? sisaDitabungTanggal;
+
+  /// Nominal sisa jatah yang ditabung pada [sisaDitabungTanggal].
+  final int sisaDitabung;
 
   bool get tercapai =>
       status == 'tercapai' ||
@@ -39,6 +48,8 @@ class TargetHemat {
     int? nominalTerkumpul,
     DateTime? tenggat,
     String? status,
+    String? sisaDitabungTanggal,
+    int? sisaDitabung,
   }) {
     return TargetHemat(
       id: id ?? this.id,
@@ -48,6 +59,8 @@ class TargetHemat {
       nominalTerkumpul: nominalTerkumpul ?? this.nominalTerkumpul,
       tenggat: tenggat ?? this.tenggat,
       status: status ?? this.status,
+      sisaDitabungTanggal: sisaDitabungTanggal ?? this.sisaDitabungTanggal,
+      sisaDitabung: sisaDitabung ?? this.sisaDitabung,
     );
   }
 
@@ -59,6 +72,10 @@ class TargetHemat {
       'nominal_terkumpul': nominalTerkumpul,
       'tenggat': Timestamp.fromDate(tenggat),
       'status': status,
+      if (sisaDitabungTanggal != null) ...{
+        'sisa_ditabung_tanggal': sisaDitabungTanggal,
+        'sisa_ditabung_nominal': sisaDitabung,
+      },
       'dibuat_pada': FieldValue.serverTimestamp(),
       'diubah_pada': FieldValue.serverTimestamp(),
     };
@@ -71,6 +88,10 @@ class TargetHemat {
       'nominal_terkumpul': nominalTerkumpul,
       'tenggat': Timestamp.fromDate(tenggat),
       'status': status,
+      if (sisaDitabungTanggal != null) ...{
+        'sisa_ditabung_tanggal': sisaDitabungTanggal,
+        'sisa_ditabung_nominal': sisaDitabung,
+      },
       'diubah_pada': FieldValue.serverTimestamp(),
     };
   }
@@ -85,6 +106,8 @@ class TargetHemat {
         ? terkumpulRaw.toInt()
         : int.tryParse(terkumpulRaw?.toString() ?? '') ?? 0;
 
+    final sisaRaw = map['sisa_ditabung_nominal'];
+
     return TargetHemat(
       id: id,
       userId: map['user_id'] as String? ?? '',
@@ -93,6 +116,8 @@ class TargetHemat {
       nominalTerkumpul: nominalTerkumpul,
       tenggat: parseFirestoreDate(map['tenggat']) ?? DateTime.now(),
       status: map['status'] as String? ?? 'berjalan',
+      sisaDitabungTanggal: map['sisa_ditabung_tanggal'] as String?,
+      sisaDitabung: sisaRaw is num ? sisaRaw.toInt() : 0,
     );
   }
 }

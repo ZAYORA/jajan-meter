@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../jajan_theme.dart';
+import '../widgets/jajan_avatar.dart';
 import '../widgets/jajan_bottom_bar.dart';
 import '../widgets/wallet_mascot.dart';
 import 'jajan_destinations.dart';
@@ -14,6 +15,7 @@ class JajanAdaptiveShell extends StatelessWidget {
     required this.onSelected,
     required this.child,
     this.nickname = '',
+    this.avatarId,
     this.showMobileNavigation = true,
     this.floatingActionButton,
   });
@@ -21,6 +23,7 @@ class JajanAdaptiveShell extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final Widget child;
   final String nickname;
+  final String? avatarId;
   final bool showMobileNavigation;
   final Widget? floatingActionButton;
 
@@ -38,6 +41,7 @@ class JajanAdaptiveShell extends StatelessWidget {
                   selectedIndex: selectedIndex,
                   onSelected: onSelected,
                   nickname: nickname,
+                  avatarId: avatarId,
                 ),
               Expanded(child: child),
             ],
@@ -60,10 +64,12 @@ class _Sidebar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     required this.nickname,
+    this.avatarId,
   });
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final String nickname;
+  final String? avatarId;
   @override
   Widget build(BuildContext context) => Container(
     key: const ValueKey('tablet_sidebar'),
@@ -157,10 +163,7 @@ class _Sidebar extends StatelessWidget {
         const SizedBox(height: 40),
         Row(
           children: [
-            const CircleAvatar(
-              backgroundColor: JajanColors.paleBlue,
-              child: Icon(Icons.person_outline, color: JajanColors.blue),
-            ),
+            JajanAvatar(avatarId: avatarId),
             const SizedBox(width: 10),
             Expanded(
               child: Text(

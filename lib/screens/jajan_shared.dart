@@ -265,53 +265,25 @@ Future<DateTime?> pilihMingguDialog(
                   ],
                 ),
                 const SizedBox(height: 8),
-                for (var i = 0; i < weeks.length; i++) ...[
-                  Builder(
-                    builder: (_) {
-                      final senin = weeks[i];
-                      final minggu = DateTime(
-                        senin.year,
-                        senin.month,
-                        senin.day + 6,
-                      );
-                      final isSelected = senin == selectedMonday;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: ListTile(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(
-                              color: isSelected
-                                  ? JajanColors.blue
-                                  : ctx.lineColor,
-                              width: isSelected ? 2 : 1,
-                            ),
+                // Daftar minggu bisa 5–6 baris. Tanpa Flexible + scroll, isi
+                // dialog melebihi tinggi layar dan bagian bawahnya terpotong.
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < weeks.length; i++)
+                          _BarisMinggu(
+                            nomor: i + 1,
+                            senin: weeks[i],
+                            terpilih: weeks[i] == selectedMonday,
+                            onTap: () =>
+                                Navigator.pop(dialogContext, weeks[i]),
                           ),
-                          tileColor: isSelected ? ctx.softBlue : null,
-                          leading: Icon(
-                            Icons.date_range_outlined,
-                            color: isSelected
-                                ? JajanColors.blue
-                                : ctx.mutedColor,
-                          ),
-                          title: Text(
-                            'Minggu ke-${i + 1}',
-                            style: TextStyle(
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            'Sen, ${formatTanggal(senin)} – Min, ${formatTanggal(minggu)}',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          onTap: () => Navigator.pop(dialogContext, senin),
-                        ),
-                      );
-                    },
+                      ],
+                    ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -325,6 +297,53 @@ Future<DateTime?> pilihMingguDialog(
       },
     ),
   );
+}
+
+class _BarisMinggu extends StatelessWidget {
+  const _BarisMinggu({
+    required this.nomor,
+    required this.senin,
+    required this.terpilih,
+    required this.onTap,
+  });
+
+  final int nomor;
+  final DateTime senin;
+  final bool terpilih;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final minggu = DateTime(senin.year, senin.month, senin.day + 6);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: ListTile(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: terpilih ? JajanColors.blue : context.lineColor,
+            width: terpilih ? 2 : 1,
+          ),
+        ),
+        tileColor: terpilih ? context.softBlue : null,
+        leading: Icon(
+          Icons.date_range_outlined,
+          color: terpilih ? JajanColors.blue : context.mutedColor,
+        ),
+        title: Text(
+          'Minggu ke-$nomor',
+          style: TextStyle(
+            fontWeight: terpilih ? FontWeight.w700 : FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          'Sen, ${formatTanggal(senin)} – Min, ${formatTanggal(minggu)}',
+          style: const TextStyle(fontSize: 12),
+        ),
+        onTap: onTap,
+      ),
+    );
+  }
 }
 
 /// Dialog pemilih Bulan dan Tahun saja (tanpa kalender tanggal).

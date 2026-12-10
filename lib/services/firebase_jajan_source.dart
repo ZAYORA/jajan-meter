@@ -52,6 +52,9 @@ class FirebaseJajanSource implements JajanSource {
   @override
   Future<void> setAvatar(String avatarId) => _user.setAvatar(avatarId);
   @override
+  Future<void> setTabunganOtomatisTerakhir(String kunciHari) =>
+      _user.setTabunganOtomatisTerakhir(kunciHari);
+  @override
   Future<void> simpanStreak({
     required int streakSekarang,
     required int streakTerbaik,

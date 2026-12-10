@@ -22,7 +22,7 @@ class FakeJajanSource implements JajanSource {
   final jajanEvents = StreamController<List<Jajan>>.broadcast();
   final categoryEvents = StreamController<List<Kategori>>.broadcast();
   final userEvents = StreamController<Map<String, dynamic>?>.broadcast();
-  bool failRead = false, failWrite = false;
+  bool failRead = false, failWrite = false, failTargetWrite = false;
   int writes = 0, categoryWrites = 0, cancelled = 0;
   Completer<void>? holdWrite, holdCategory;
   @override
@@ -151,6 +151,13 @@ class FakeJajanSource implements JajanSource {
   }
 
   @override
+  Future<void> setTabunganOtomatisTerakhir(String kunciHari) async {
+    await _check();
+    profile['tabungan_otomatis_terakhir'] = kunciHari;
+    emitProfile();
+  }
+
+  @override
   Future<void> simpanStreak({
     required int streakSekarang,
     required int streakTerbaik,
@@ -207,6 +214,7 @@ class FakeJajanSource implements JajanSource {
   @override
   Future<void> ubahTargetHemat(TargetHemat value) async {
     await _check();
+    if (failTargetWrite) throw StateError('target write failure');
     final i = targets.indexWhere((t) => t.id == value.id);
     if (i < 0) throw StateError('missing');
     targets[i] = value;

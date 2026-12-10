@@ -42,119 +42,139 @@ void main() {
     await flush();
   }
 
-  group('tabung sisa jatah', () {
+  group('tabungan otomatis sisa jatah', () {
+    // Hari ini 9 Des 2026, jatah Rp100.000 (lihat FakeJajanSource.profile).
+    Jajan belanja(String id, int nominal, DateTime waktu) => Jajan(
+      id: id,
+      nominal: nominal,
+      kategori: 'Makan',
+      kategoriId: 'food',
+      alasan: 'Lapar',
+      tanggal: waktu,
+    );
+
     setUp(() {
-      source.items = [
-        Jajan(
-          id: 'a',
-          nominal: 30000,
-          kategori: 'Makan',
-          kategoriId: 'food',
-          alasan: 'Lapar',
-          tanggal: DateTime(2026, 12, 9, 12),
-        ),
-      ];
       source.targets = [target('t1'), target('t2')];
     });
 
-    test('menabung seluruh sisa jatah hari ini ke target yang dipilih', () async {
+    test('pertama kali hanya menyalakan fitur, tidak menabung hari lampau', () async {
+      source.profile.remove('tabungan_otomatis_terakhir');
       await load();
-      expect(p.sisaJatahBisaDitabung, 70000);
-      expect(p.sisaHariIniSudahDitabung, isFalse);
-
-      expect(await p.tabungSisaJatah('t1'), isTrue);
       await flush();
 
-      final t1 = source.targets.firstWhere((t) => t.id == 't1');
-      expect(t1.nominalTerkumpul, 70000);
-      expect(t1.sisaDitabung, 70000);
-      expect(t1.sisaDitabungTanggal, '2026-12-09');
-      expect(source.targets.firstWhere((t) => t.id == 't2').nominalTerkumpul, 0);
-      expect(p.sisaHariIniSudahDitabung, isTrue);
-      expect(p.targetSisaHariIni?.id, 't1');
+      expect(source.profile['tabungan_otomatis_terakhir'], '2026-12-08');
+      expect(source.targets.every((t) => t.nominalTerkumpul == 0), isTrue);
     });
 
-    test('hanya sekali per hari, bahkan ke target lain', () async {
+    test('hari berganti: sisa jatah kemarin masuk ke target tenggat terdekat', () async {
+      source.profile['tabungan_otomatis_terakhir'] = '2026-12-08';
+      source.items = [belanja('a', 30000, DateTime(2026, 12, 9, 12))];
       await load();
-      expect(await p.tabungSisaJatah('t1'), isTrue);
       await flush();
-
-      expect(await p.tabungSisaJatah('t2'), isFalse);
-      expect(p.actionError, contains('sudah ditabung'));
-      expect(source.targets.firstWhere((t) => t.id == 't2').nominalTerkumpul, 0);
-    });
-
-    test('kembali bisa ditabung setelah tengah malam', () async {
-      await load();
-      expect(await p.tabungSisaJatah('t1'), isTrue);
-      await flush();
-      expect(p.sisaHariIniSudahDitabung, isTrue);
+      expect(source.targets.first.nominalTerkumpul, 0);
 
       sekarang = DateTime(2026, 12, 10, 0, 1);
       p.refreshClock();
-
-      expect(p.sisaHariIniSudahDitabung, isFalse);
-      expect(p.sisaJatahBisaDitabung, 100000);
-      expect(await p.tabungSisaJatah('t1'), isTrue);
       await flush();
-      expect(
-        source.targets.firstWhere((t) => t.id == 't1').nominalTerkumpul,
-        170000,
-      );
-    });
-
-    test('target ditandai tercapai bila terpenuhi', () async {
-      source.targets = [target('t1', target: 50000, terkumpul: 10000)];
-      await load();
-
-      expect(await p.tabungSisaJatah('t1'), isTrue);
       await flush();
 
-      final t1 = source.targets.single;
-      expect(t1.status, 'tercapai');
-      expect(await p.tabungSisaJatah('t1'), isFalse);
+      expect(source.targets.firstWhere((t) => t.id == 't1').nominalTerkumpul, 70000);
+      expect(source.targets.firstWhere((t) => t.id == 't2').nominalTerkumpul, 0);
+      expect(source.profile['tabungan_otomatis_terakhir'], '2026-12-09');
+      expect(p.hasilTabunganOtomatis?.nominal, 70000);
+      expect(p.hasilTabunganOtomatis?.namaTarget, 'Sepatu t1');
     });
 
-    test('ditolak bila sisa jatah habis atau jatah belum diatur', () async {
-      source.items.add(
-        Jajan(
-          id: 'b',
-          nominal: 80000,
-          kategori: 'Kopi',
-          kategoriId: 'coffee',
-          alasan: 'Ngantuk',
-          tanggal: DateTime(2026, 12, 9, 13),
-        ),
-      );
+    test('hari yang sama tidak pernah ditabung dua kali', () async {
+      source.profile['tabungan_otomatis_terakhir'] = '2026-12-08';
       await load();
-      expect(p.sisaJatahBisaDitabung, 0);
-      expect(await p.tabungSisaJatah('t1'), isFalse);
-      expect(p.actionError, contains('Tidak ada sisa jatah'));
+      sekarang = DateTime(2026, 12, 10, 0, 1);
+      p.refreshClock();
+      await flush();
+      await flush();
+      final setelahPertama = source.targets.first.nominalTerkumpul;
+      expect(setelahPertama, 100000);
+
+      p.refreshClock();
+      await p.mulai();
+      await flush();
+      await flush();
+
+      expect(source.targets.first.nominalTerkumpul, setelahPertama);
+    });
+
+    test('aplikasi lama tidak dibuka: hari yang terlewat dijumlahkan', () async {
+      source.profile['tabungan_otomatis_terakhir'] = '2026-12-05';
+      source.items = [belanja('a', 40000, DateTime(2026, 12, 7, 12))];
+      sekarang = DateTime(2026, 12, 9, 8); // sisa 6, 7, 8 Des
+      await load();
+      await flush();
+      await flush();
+
+      // 6 Des: 100.000, 7 Des: 60.000, 8 Des: 100.000
+      expect(source.targets.first.nominalTerkumpul, 260000);
+      expect(source.profile['tabungan_otomatis_terakhir'], '2026-12-08');
+      expect(p.hasilTabunganOtomatis?.hari, 3);
+    });
+
+    test('belanja melebihi jatah tidak mengurangi tabungan', () async {
+      source.profile['tabungan_otomatis_terakhir'] = '2026-12-08';
+      source.items = [belanja('a', 150000, DateTime(2026, 12, 9, 12))];
+      await load();
+      sekarang = DateTime(2026, 12, 10, 0, 1);
+      p.refreshClock();
+      await flush();
+      await flush();
+
       expect(source.targets.first.nominalTerkumpul, 0);
-
-      source.profile['jatah_harian'] = 0;
-      source.emitProfile();
-      await flush();
-      expect(await p.tabungSisaJatah('t1'), isFalse);
-      expect(p.actionError, contains('jatah harian'));
+      expect(source.profile['tabungan_otomatis_terakhir'], '2026-12-09');
     });
 
-    test('mengedit target tidak menghapus penanda tabungan hari ini', () async {
+    test('target ditandai tercapai dan target berikutnya dipakai besok', () async {
+      source.profile['tabungan_otomatis_terakhir'] = '2026-12-08';
+      source.targets = [target('t1', target: 80000), target('t2')];
       await load();
-      expect(await p.tabungSisaJatah('t1'), isTrue);
+      sekarang = DateTime(2026, 12, 10, 0, 1);
+      p.refreshClock();
+      await flush();
       await flush();
 
-      final asli = p.daftarTargetHemat.firstWhere((t) => t.id == 't1');
-      await p.simpanTargetHemat(
-        original: asli,
-        namaTarget: 'Sepatu baru',
-        targetNominal: 600000,
-        nominalTerkumpul: asli.nominalTerkumpul,
-        tenggat: asli.tenggat,
-      );
+      expect(source.targets.firstWhere((t) => t.id == 't1').status, 'tercapai');
+      expect(p.targetTabunganOtomatis?.id, 't2');
+    });
+
+    test('tanpa target: penanda maju, hari itu tidak dikejar nanti', () async {
+      source.profile['tabungan_otomatis_terakhir'] = '2026-12-08';
+      source.targets = [];
+      await load();
+      sekarang = DateTime(2026, 12, 10, 0, 1);
+      p.refreshClock();
+      await flush();
       await flush();
 
-      expect(p.sisaHariIniSudahDitabung, isTrue);
+      expect(source.profile['tabungan_otomatis_terakhir'], '2026-12-09');
+      expect(p.hasilTabunganOtomatis, isNull);
+    });
+
+    test('gagal menulis target: penanda dikembalikan agar dicoba lagi', () async {
+      source.profile['tabungan_otomatis_terakhir'] = '2026-12-08';
+      await load();
+      sekarang = DateTime(2026, 12, 10, 0, 1);
+      // Penanda berhasil ditulis, penulisan target gagal.
+      source.failTargetWrite = true;
+      p.refreshClock();
+      await flush();
+      await flush();
+
+      expect(source.targets.first.nominalTerkumpul, 0);
+      expect(source.profile['tabungan_otomatis_terakhir'], '2026-12-08');
+
+      source.failTargetWrite = false;
+      p.refreshClock();
+      await p.mulai();
+      await flush();
+      await flush();
+      expect(source.targets.first.nominalTerkumpul, 100000);
     });
   });
 
@@ -226,10 +246,10 @@ void main() {
       await load();
       expect(p.avatarId, isNull);
 
-      expect(await p.setAvatar('kucing'), isTrue);
+      expect(await p.setAvatar('jambul'), isTrue);
       await flush();
 
-      expect(p.avatarId, 'kucing');
+      expect(p.avatarId, 'jambul');
     });
 
     test('menolak id avatar yang tidak dikenal', () async {

@@ -66,6 +66,10 @@ class JajanProvider extends ChangeNotifier {
   String? _lastCheckedInDay;
   Timer? _timer;
   bool _disposed = false;
+  bool _tabunganOtomatisJalan = false;
+  bool _targetsDimuat = false;
+  HasilTabunganOtomatis? _hasilTabunganOtomatis;
+  static final _kunciHariValid = RegExp(r'^\d{4}-\d{2}-\d{2}$');
   bool _busy = false;
   int _generation = 0;
   String? _writeError;
@@ -345,6 +349,7 @@ class JajanProvider extends ChangeNotifier {
     if (_ikutiHariIni) _tanggalFilter = today;
     _sinkronkanStreakDanLencana();
     _notify();
+    unawaited(_jalankanTabunganOtomatis());
   }
 
   Future<void> mulai() async {
@@ -354,6 +359,7 @@ class JajanProvider extends ChangeNotifier {
     _subscriptions.clear();
     _ready.clear();
     _errors.clear();
+    _targetsDimuat = false;
     _notify();
 
     // Jangan menahan retry pada acknowledgement pembatalan stream jaringan.
@@ -399,6 +405,7 @@ class JajanProvider extends ChangeNotifier {
           return date == 0 ? a.id.compareTo(b.id) : date;
         });
       _sinkronkanStreakDanLencana();
+      Future.microtask(_jalankanTabunganOtomatis);
     });
 
     listen(
@@ -410,6 +417,7 @@ class JajanProvider extends ChangeNotifier {
     listen('profil', _source.streamPengguna, (data) {
       _profil = Map.of(data ?? {});
       _sinkronkanStreakDanLencana();
+      Future.microtask(_jalankanTabunganOtomatis);
     });
 
     try {
@@ -428,7 +436,9 @@ class JajanProvider extends ChangeNotifier {
           if (_disposed || generation != _generation) return;
           _targets = List<TargetHemat>.of(data)
             ..sort((a, b) => a.tenggat.compareTo(b.tenggat));
+          _targetsDimuat = true;
           _notify();
+          Future.microtask(_jalankanTabunganOtomatis);
         }, onError: (_) {}),
       );
     } catch (_) {}
@@ -757,8 +767,6 @@ class JajanProvider extends ChangeNotifier {
       nominalTerkumpul: nominalTerkumpul,
       tenggat: tenggat,
       status: status,
-      sisaDitabungTanggal: original?.sisaDitabungTanggal,
-      sisaDitabung: original?.sisaDitabung ?? 0,
     );
 
     if (original == null) {
@@ -786,63 +794,100 @@ class JajanProvider extends ChangeNotifier {
       }) ??
       false;
 
-  /// Target yang menerima sisa jatah hari ini, atau null bila belum ditabung.
-  TargetHemat? get targetSisaHariIni => _targets
-      .where((t) => t.sisaDitabungTanggal == kunciHari(_hariIni))
-      .firstOrNull;
+  /// Target yang menerima sisa jatah otomatis: target aktif dengan tenggat
+  /// terdekat. Null bila belum ada target yang belum tercapai.
+  TargetHemat? get targetTabunganOtomatis =>
+      _targets.where((t) => !t.tercapai).firstOrNull;
 
-  bool get sisaHariIniSudahDitabung => targetSisaHariIni != null;
-
-  /// Sisa jatah hari ini yang bisa ditabung. Nol jika jatah belum diatur,
-  /// data belum dimuat, atau jatah hari ini sudah habis.
-  int get sisaJatahBisaDitabung =>
+  /// Sisa jatah hari ini yang akan masuk ke tabungan pukul 00.00.
+  int get sisaJatahAkanDitabung =>
       hasBudget && hasData && sisaJatah > 0 ? sisaJatah : 0;
 
-  /// Menabung seluruh sisa jatah hari ini ke satu target. Hanya sekali per hari.
-  /// Sisa jatah dihitung ulang dari nol tiap pukul 00.00 (lihat [refreshClock]),
-  /// jadi sisa yang tidak ditabung sebelum tengah malam tidak terbawa ke besok.
-  Future<bool> tabungSisaJatah(String targetId) async =>
-      await _write(() async {
-        if (!hasBudget) {
-          throw const FormatException('Atur jatah harian lebih dulu.');
-        }
-        if (!hasData) {
-          throw const FormatException('Tunggu data akun selesai dimuat.');
-        }
-        final hariKunci = kunciHari(_hariIni);
-        if (sisaHariIniSudahDitabung) {
-          throw const FormatException(
-            'Sisa jatah hari ini sudah ditabung. Bisa ditabung lagi besok '
-            'setelah pukul 00.00.',
-          );
-        }
-        final nominal = sisaJatahBisaDitabung;
-        if (nominal <= 0) {
-          throw const FormatException(
-            'Tidak ada sisa jatah hari ini untuk ditabung.',
-          );
-        }
-        final target = _targets.where((t) => t.id == targetId).firstOrNull;
-        if (target == null) {
-          throw const FormatException('Target hemat tidak ditemukan.');
-        }
-        if (target.tercapai) {
-          throw const FormatException(
-            'Target ini sudah tercapai. Pilih target lain.',
-          );
-        }
-        final baru = target.nominalTerkumpul + nominal;
-        await _source.ubahTargetHemat(
-          target.copyWith(
-            nominalTerkumpul: baru,
-            status: baru >= target.targetNominal ? 'tercapai' : 'berjalan',
-            sisaDitabungTanggal: hariKunci,
-            sisaDitabung: nominal,
-          ),
+  /// Hasil penyelesaian otomatis terakhir pada sesi ini (null bila belum ada).
+  HasilTabunganOtomatis? get hasilTabunganOtomatis => _hasilTabunganOtomatis;
+
+  /// Sisa jatah hari-hari yang sudah lewat otomatis masuk ke target. Dipanggil
+  /// tiap data berubah dan tiap hari berganti. Penanda `tabungan_otomatis_terakhir`
+  /// di profil mencatat hari terakhir yang sudah diselesaikan, jadi satu hari
+  /// tidak pernah ditabung dua kali. Bila aplikasi tidak dibuka saat tengah
+  /// malam, hari yang terlewat (maksimal 7) diselesaikan saat dibuka kembali.
+  /// Penanda ditulis lebih dulu: bila penulisan target gagal, penanda
+  /// dikembalikan agar dicoba lagi, dan tidak pernah sampai menabung ganda.
+  Future<void> _jalankanTabunganOtomatis() async {
+    if (_disposed ||
+        _tabunganOtomatisJalan ||
+        !hasData ||
+        !hasProfile ||
+        !_targetsDimuat) {
+      return;
+    }
+    final kemarinTanggal = DateTime(
+      _hariIni.year,
+      _hariIni.month,
+      _hariIni.day - 1,
+    );
+    final kemarin = kunciHari(kemarinTanggal);
+    final terakhir = _profil['tabungan_otomatis_terakhir'];
+
+    _tabunganOtomatisJalan = true;
+    try {
+      if (terakhir is! String || !_kunciHariValid.hasMatch(terakhir)) {
+        // Pertama kali: berlaku mulai malam ini, tanpa menabung hari lampau.
+        await _source.setTabunganOtomatisTerakhir(kemarin);
+        return;
+      }
+      if (terakhir.compareTo(kemarin) >= 0) return;
+
+      final hari = <DateTime>[];
+      for (var i = 6; i >= 0; i--) {
+        final d = DateTime(
+          kemarinTanggal.year,
+          kemarinTanggal.month,
+          kemarinTanggal.day - i,
         );
-        return true;
-      }) ??
-      false;
+        if (kunciHari(d).compareTo(terakhir) > 0) hari.add(d);
+      }
+
+      var total = 0;
+      if (hasBudget) {
+        for (final d in hari) {
+          final pakai = JajanCalculator.hitungTotalHariIni(
+            _items.map((j) => _row(j)).toList(),
+            kunciHari(d),
+          );
+          final sisa = jatahHarian - pakai;
+          if (sisa > 0) total += sisa;
+        }
+      }
+
+      final target = targetTabunganOtomatis;
+      await _source.setTabunganOtomatisTerakhir(kemarin);
+      if (total > 0 && target != null) {
+        try {
+          final baru = target.nominalTerkumpul + total;
+          await _source.ubahTargetHemat(
+            target.copyWith(
+              nominalTerkumpul: baru,
+              status: baru >= target.targetNominal ? 'tercapai' : 'berjalan',
+            ),
+          );
+          _hasilTabunganOtomatis = HasilTabunganOtomatis(
+            nominal: total,
+            namaTarget: target.namaTarget,
+            hari: hari.length,
+          );
+        } catch (_) {
+          await _source.setTabunganOtomatisTerakhir(terakhir);
+          rethrow;
+        }
+      }
+    } catch (e) {
+      if (!_disposed) _writeError = _pesanError(e);
+    } finally {
+      _tabunganOtomatisJalan = false;
+      if (!_disposed) _notify();
+    }
+  }
 
   Future<bool> hapusTargetHemat(String id) async =>
       await _write(() async {
@@ -895,4 +940,17 @@ class JajanProvider extends ChangeNotifier {
     _unlockRequested.clear();
     super.dispose();
   }
+}
+
+/// Ringkasan penyelesaian tabungan otomatis, untuk ditampilkan di UI.
+class HasilTabunganOtomatis {
+  const HasilTabunganOtomatis({
+    required this.nominal,
+    required this.namaTarget,
+    required this.hari,
+  });
+
+  final int nominal;
+  final String namaTarget;
+  final int hari;
 }

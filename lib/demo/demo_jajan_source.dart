@@ -206,6 +206,12 @@ class DemoJajanSource implements JajanSource {
   }
 
   @override
+  Future<void> setTabunganOtomatisTerakhir(String kunciHari) async {
+    _profile['tabungan_otomatis_terakhir'] = kunciHari;
+    _userEvents.add(Map.of(_profile));
+  }
+
+  @override
   Future<void> simpanStreak({
     required int streakSekarang,
     required int streakTerbaik,

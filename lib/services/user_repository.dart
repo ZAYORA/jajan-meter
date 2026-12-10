@@ -136,6 +136,18 @@ class UserRepository {
     return _dataSource.updateUser(_uid, {'avatar': id});
   }
 
+  /// Mencatat hari terakhir (yyyy-MM-dd) yang sisa jatahnya sudah otomatis
+  /// ditabung, supaya satu hari tidak diproses dua kali.
+  Future<void> setTabunganOtomatisTerakhir(String kunciHari) {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(kunciHari)) {
+      throw ArgumentError('Tanggal tidak valid.');
+    }
+
+    return _dataSource.updateUser(_uid, {
+      'tabungan_otomatis_terakhir': kunciHari,
+    });
+  }
+
   /// Menyimpan data streak saat ini dan rekor terbaik ke Firestore.
   Future<void> simpanStreak({
     required int streakSekarang,

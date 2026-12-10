@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_saver/file_saver.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -97,7 +101,7 @@ class _JajanStatisticsPageState extends State<JajanStatisticsPage> {
 
   Future<void> _ekspor(HasilRekap hasil) async {
     final csv = CsvJajan.encode(hasil.daftarTransaksi);
-    final salin = await showDialog<bool>(
+    final pilihan = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Ekspor CSV'),
@@ -113,7 +117,7 @@ class _JajanStatisticsPageState extends State<JajanStatisticsPage> {
               ),
               const SizedBox(height: 12),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 220),
+                constraints: const BoxConstraints(maxHeight: 180),
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
@@ -132,8 +136,8 @@ class _JajanStatisticsPageState extends State<JajanStatisticsPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Salin lalu tempel ke aplikasi catatan atau spreadsheet, atau '
-                'simpan sebagai file .csv. Data yang sama bisa diimpor kembali.',
+                'Simpan sebagai file .csv yang bisa dibuka di Excel atau '
+                'Google Sheets, dan diimpor kembali ke aplikasi ini.',
                 style: Theme.of(dialogContext).textTheme.bodySmall,
               ),
             ],
@@ -141,21 +145,48 @@ class _JajanStatisticsPageState extends State<JajanStatisticsPage> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Tutup'),
           ),
-          FilledButton.icon(
+          TextButton(
             key: const ValueKey('export_csv_copy'),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            icon: const Icon(Icons.copy_outlined, size: 18),
-            label: const Text('Salin'),
+            onPressed: () => Navigator.pop(dialogContext, 'salin'),
+            child: const Text('Salin'),
+          ),
+          FilledButton.icon(
+            key: const ValueKey('export_csv_save'),
+            onPressed: () => Navigator.pop(dialogContext, 'simpan'),
+            icon: const Icon(Icons.download_outlined, size: 18),
+            label: const Text('Simpan file'),
           ),
         ],
       ),
     );
-    if (salin != true) return;
-    await Clipboard.setData(ClipboardData(text: csv));
-    _snack('CSV disalin ke papan klip.');
+    if (pilihan == 'salin') {
+      await Clipboard.setData(ClipboardData(text: csv));
+      _snack('CSV disalin ke papan klip.');
+    } else if (pilihan == 'simpan') {
+      await _simpanCsv(csv);
+    }
+  }
+
+  Future<void> _simpanCsv(String csv) async {
+    final hari = DateFormat('yyyy-MM-dd').format(context.read<JajanProvider>().hariIni);
+    try {
+      // BOM di awal berkas agar Excel membaca huruf UTF-8 dengan benar.
+      final bytes = Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode(csv)]);
+      final lokasi = await FileSaver.instance.saveAs(
+        name: 'jajan-meter-$hari',
+        bytes: bytes,
+        fileExtension: 'csv',
+        mimeType: MimeType.csv,
+      );
+      // null berarti pengguna menutup dialog simpan tanpa memilih lokasi.
+      if (lokasi == null || lokasi.isEmpty) return;
+      _snack('File CSV tersimpan.');
+    } catch (_) {
+      _snack('File CSV gagal disimpan. Coba tombol Salin sebagai gantinya.');
+    }
   }
 
   Future<void> _impor() async {
